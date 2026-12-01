@@ -1152,7 +1152,7 @@ model NumberingCatalogState {
   cursorEpoch        Int    @default(0) @map("cursor_epoch")
   /// Provider literal for a provider phase. Empty for a full pass.
   cursorProvider     String @default("") @map("cursor_provider")
-  /// Rows whose mask update committed in the current mask or provider pass.
+  /// Rows of this source already parsed in the current pass.
   sipoutParsed       Int    @default(0) @map("sipout_parsed")
   runexisParsed      Int    @default(0) @map("runexis_parsed")
   uisParsed          Int    @default(0) @map("uis_parsed")
@@ -1161,7 +1161,7 @@ model NumberingCatalogState {
   voximplantParsed   Int    @default(0) @map("voximplant_parsed")
   mcnParsed          Int    @default(0) @map("mcn_parsed")
   finenumbersParsed  Int    @default(0) @map("finenumbers_parsed")
-  /// `mask:<epoch>` or `provider:<name>:<epoch>`. A different pass replaces instead of adding.
+  /// `mask:<side>:<epoch>` or `provider:<name>:<side>:<epoch>`. A batch adds only while this matches.
   parsedPass         String @default("") @map("parsed_pass")
 
   @@map("numbering_catalog_state")

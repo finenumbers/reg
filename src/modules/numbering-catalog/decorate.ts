@@ -848,9 +848,9 @@ function counterAssign(column: string, pass: string, add: number): Prisma.Sql {
 }
 
 /**
- * Mask and provider passes count committed rows.
+ * Mask and provider passes add the rows this batch committed.
+ * The side entry has already written the rows behind the cursor.
  * Resplit, client, and bootstrap leave the counters alone.
- * A new pass name replaces that pass's counters. The same name adds.
  */
 function parsedCursorSql(
   phase: string,
@@ -978,14 +978,11 @@ type PhaseRun = {
   kind: MaskProgress["kind"];
 };
 
-async function openPhase(run: PhaseRun): Promise<string> {
-  const debt = await readDebt();
-  if (!debt) return "";
-  const same =
-    debt.cursor_phase === run.phase &&
-    debt.cursor_epoch === run.epoch &&
-    debt.cursor_provider === (run.provider ?? "");
-  const after = same ? debt.cursor_after : "";
+function providerEpochs(debt: Debt): string {
+  return PROVIDERS.map((name) => String(pair(debt, name).epoch)).join(",");
+}
+
+async function writeProgress(run: PhaseRun, after: string): Promise<void> {
   const where = countWhere(run.phase, run.provider);
   const totals = await prisma.$queryRaw<{ total: number; remain: number }[]>(Prisma.sql`
     SELECT count(*)::int AS total,
@@ -1000,7 +997,18 @@ async function openPhase(run: PhaseRun): Promise<string> {
     done: Math.max(0, total - remain),
     total,
   };
-  return after;
+}
+
+async function openPhase(run: PhaseRun): Promise<{ after: string; epochs: string }> {
+  const debt = await readDebt();
+  if (!debt) return { after: "", epochs: "" };
+  const same =
+    debt.cursor_phase === run.phase &&
+    debt.cursor_epoch === run.epoch &&
+    debt.cursor_provider === (run.provider ?? "");
+  const after = same ? debt.cursor_after : "";
+  await writeProgress(run, after);
+  return { after, epochs: providerEpochs(debt) };
 }
 
 async function rewindProgress(run: PhaseRun): Promise<void> {
@@ -1020,7 +1028,7 @@ async function rewindProgress(run: PhaseRun): Promise<void> {
   };
 }
 
-/** Writes the side baseline before a batch can add. A jump home clears that baseline. */
+/** Writes the side baseline before a batch can add. A jump home writes it again. */
 async function alignWalk(
   run: PhaseRun,
   afterId: string,
@@ -1039,10 +1047,6 @@ async function alignWalk(
     epoch: run.epoch,
     provider,
     afterId,
-    parsedPass: debt.parsed_pass,
-    cursorPhase: debt.cursor_phase,
-    cursorEpoch: debt.cursor_epoch,
-    cursorProvider: debt.cursor_provider,
     purchasedOnly,
     forceZero,
   });
@@ -1051,7 +1055,6 @@ async function alignWalk(
     phase: run.phase,
     epoch: run.epoch,
     provider,
-    seenPass: debt.parsed_pass,
   });
   if (!sql) return "moved";
   const updated = await prisma.$executeRaw(sql);
@@ -1064,7 +1067,9 @@ async function walkPhase(run: PhaseRun): Promise<"done" | "moved"> {
     const gate = await readDebt();
     if (!gate || nextDecorateStep(gate).kind !== "pstn") return "moved";
   }
-  let after = await openPhase(run);
+  const opened = await openPhase(run);
+  let after = opened.after;
+  let epochs = opened.epochs;
   const startedAt = after;
   if ((await alignWalk(run, after, false)) === "moved") return "moved";
   let walked = false;
@@ -1084,6 +1089,10 @@ async function walkPhase(run: PhaseRun): Promise<"done" | "moved"> {
       } else if (maskProgress) {
         maskProgress = { ...maskProgress, done: 0 };
       }
+      epochs = providerEpochs(fresh);
+    } else if (providerEpochs(fresh) !== epochs) {
+      await writeProgress(run, after);
+      epochs = providerEpochs(fresh);
     }
     const batch = await runWorkBatch(run.phase, after, run.epoch, run.provider);
     if (batch.outcome === "moved") return "moved";

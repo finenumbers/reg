@@ -1,6 +1,6 @@
 /**
- * «Разобрано» is the rows of one source at or before the decorate cursor.
- * The pass name carries the side. A batch adds only while that name matches.
+ * «Разобрано» is written when a decorate side starts, from the rows already
+ * at or before the cursor. A batch then adds only the rows it committed.
  * The page counts the catalog only while the stored name is still the old one.
  */
 
@@ -89,70 +89,39 @@ export function parsedPassName(
   return `provider:${provider}:${side}:${epoch}`;
 }
 
-function freePassName(phase: string, epoch: number, provider: string): string | null {
-  if (phase === "purchased") return parsedPassName("free", epoch, "");
-  if (phase === "provider-purchased")
-    return parsedPassName("provider-free", epoch, provider);
-  return null;
-}
-
 export type ParsedAlign =
   | { kind: "keep" }
-  | { kind: "rename"; pass: string }
   | { kind: "zero"; pass: string }
-  | {
-      kind: "replace";
-      pass: string;
-      table: "free_numbers" | "purchased_numbers";
-      afterId: string;
-    }
-  | { kind: "add"; pass: string; table: "purchased_numbers"; afterId: string };
+  | { kind: "free"; pass: string; afterId: string }
+  | { kind: "purchased"; pass: string; afterId: string; purchasedOnly: boolean };
 
 /**
- * Baseline for one side. A matching pass keeps the stored counters.
- * Moving from the free pass keeps those counters. An empty cursor writes zeros.
- * A cursor that jumps home is forced to zero by the caller.
+ * Free side: an empty cursor writes zero. A cursor writes the free rows at or
+ * before it. Purchased side, including a jump home: free rows already parsed
+ * plus purchased rows at or before the cursor. A purchased-only scope counts
+ * no free rows. The next entry writes the counters again.
  */
 export function parsedAlignAction(input: {
   phase: string;
   epoch: number;
   provider: string;
   afterId: string;
-  parsedPass: string;
-  cursorPhase: string;
-  cursorEpoch: number;
-  cursorProvider: string;
   purchasedOnly: boolean;
   forceZero?: boolean;
 }): ParsedAlign {
   const pass = parsedPassName(input.phase, input.epoch, input.provider);
   if (!pass) return { kind: "keep" };
-  if (input.forceZero) return { kind: "zero", pass };
-  const cursorMatches =
-    input.cursorPhase === input.phase &&
-    input.cursorEpoch === input.epoch &&
-    input.cursorProvider === input.provider;
-  if (input.parsedPass === pass && (cursorMatches || input.afterId === "")) {
-    return { kind: "keep" };
-  }
-  const freePass = freePassName(input.phase, input.epoch, input.provider);
-  if (
-    !input.purchasedOnly &&
-    freePass !== null &&
-    input.parsedPass === freePass &&
-    (input.phase === "purchased" || input.phase === "provider-purchased")
-  ) {
-    if (input.afterId === "") return { kind: "rename", pass };
-    return { kind: "add", pass, table: "purchased_numbers", afterId: input.afterId };
-  }
-  if (input.afterId === "") return { kind: "zero", pass };
   const purchased = input.phase === "purchased" || input.phase === "provider-purchased";
-  return {
-    kind: "replace",
-    pass,
-    table: purchased ? "purchased_numbers" : "free_numbers",
-    afterId: input.afterId,
-  };
+  if (purchased) {
+    return {
+      kind: "purchased",
+      pass,
+      afterId: input.forceZero ? "" : input.afterId,
+      purchasedOnly: input.purchasedOnly,
+    };
+  }
+  if (input.forceZero || input.afterId === "") return { kind: "zero", pass };
+  return { kind: "free", pass, afterId: input.afterId };
 }
 
 function providerValue(provider: string): Prisma.Sql | null {
@@ -193,95 +162,142 @@ function epochGuard(phase: string, epoch: number, provider: string): Prisma.Sql 
   return Prisma.sql`${Prisma.raw(source.epoch)} = ${epoch}`;
 }
 
-function countCte(
-  table: "free_numbers" | "purchased_numbers",
-  afterId: string,
-  provider: string,
-): Prisma.Sql | null {
-  const relation = tableSql(table);
-  if (provider === "") {
-    return Prisma.sql`
-      WITH counts AS (
-        SELECT provider, count(*)::int AS n
-        FROM ${relation}
-        WHERE id <= ${afterId}
-        GROUP BY provider
-      )
-    `;
-  }
-  const literal = providerValue(provider);
-  if (!literal) return null;
-  return Prisma.sql`
-    WITH counts AS (
-      SELECT count(*)::int AS n
-      FROM ${relation}
-      WHERE provider = ${literal} AND id <= ${afterId}
-    )
-  `;
-}
-
-function assigned(provider: string, add: boolean): Prisma.Sql[] | null {
+function freeSql(pass: string, afterId: string, provider: string): Prisma.Sql | null {
   if (provider === "") {
     const columns: Prisma.Sql[] = [];
     for (const source of SOURCES) {
       const literal = providerValue(source.name);
       if (!literal) return null;
-      const column = Prisma.raw(source.parsed);
-      const value = Prisma.sql`COALESCE((SELECT n FROM counts WHERE provider = ${literal}), 0)`;
-      columns.push(
-        add
-          ? Prisma.sql`${column} = ${column} + ${value}`
-          : Prisma.sql`${column} = ${value}`,
-      );
+      columns.push(Prisma.sql`${Prisma.raw(source.parsed)} = COALESCE((
+        SELECT n FROM counts WHERE provider = ${literal}
+      ), 0)`);
     }
-    return columns;
+    return Prisma.sql`
+      WITH counts AS (
+        SELECT provider, (count(*) FILTER (WHERE id <= ${afterId}))::int AS n
+        FROM free_numbers
+        GROUP BY provider
+      )
+      UPDATE numbering_catalog_state
+      SET ${Prisma.join(columns, ", ")}, parsed_pass = ${pass}
+    `;
   }
   const source = sourceOf(provider);
   const literal = providerValue(provider);
   if (!source || !literal) return null;
-  const column = Prisma.raw(source.parsed);
-  const value = Prisma.sql`COALESCE((SELECT n FROM counts), 0)`;
-  return [
-    add ? Prisma.sql`${column} = ${column} + ${value}` : Prisma.sql`${column} = ${value}`,
-  ];
+  return Prisma.sql`
+    UPDATE numbering_catalog_state
+    SET ${Prisma.raw(source.parsed)} = COALESCE((
+      SELECT count(*)::int
+      FROM free_numbers
+      WHERE provider = ${literal} AND id <= ${afterId}
+    ), 0), parsed_pass = ${pass}
+  `;
 }
 
-/** One short update. It does not take a numbering-source lease. */
+function purchasedValue(
+  source: (typeof SOURCES)[number],
+  literal: Prisma.Sql,
+  afterId: string,
+  provider: string,
+  purchasedOnly: boolean,
+): Prisma.Sql {
+  const free = purchasedOnly
+    ? null
+    : provider === ""
+      ? Prisma.sql`CASE WHEN ${Prisma.raw(source.epoch)} = ${Prisma.raw(source.done)}
+          THEN COALESCE((SELECT n FROM free_counts WHERE provider = ${literal}), 0)
+          ELSE 0 END`
+      : Prisma.sql`COALESCE((
+          SELECT count(*)::int FROM free_numbers WHERE provider = ${literal}
+        ), 0)`;
+  const bought =
+    afterId === ""
+      ? null
+      : provider === ""
+        ? Prisma.sql`COALESCE((SELECT n FROM purchased_counts WHERE provider = ${literal}), 0)`
+        : Prisma.sql`COALESCE((
+            SELECT count(*)::int FROM purchased_numbers
+            WHERE provider = ${literal} AND id <= ${afterId}
+          ), 0)`;
+  if (free && bought) return Prisma.sql`${free} + ${bought}`;
+  return free ?? bought ?? Prisma.sql`0`;
+}
+
+function purchasedSql(
+  pass: string,
+  afterId: string,
+  provider: string,
+  purchasedOnly: boolean,
+): Prisma.Sql | null {
+  const sources =
+    provider === "" ? SOURCES : SOURCES.filter((item) => item.name === provider);
+  if (provider !== "" && sources.length !== 1) return null;
+  const columns: Prisma.Sql[] = [];
+  for (const source of sources) {
+    const literal = providerValue(source.name);
+    if (!literal) return null;
+    columns.push(
+      Prisma.sql`${Prisma.raw(source.parsed)} = ${purchasedValue(source, literal, afterId, provider, purchasedOnly)}`,
+    );
+  }
+  if (provider !== "") {
+    return Prisma.sql`
+      UPDATE numbering_catalog_state
+      SET ${Prisma.join(columns, ", ")}, parsed_pass = ${pass}
+    `;
+  }
+  const ctes: Prisma.Sql[] = [];
+  if (!purchasedOnly) {
+    ctes.push(Prisma.sql`free_counts AS (
+      SELECT provider, count(*)::int AS n
+      FROM free_numbers
+      GROUP BY provider
+    )`);
+  }
+  if (afterId !== "") {
+    ctes.push(Prisma.sql`purchased_counts AS (
+      SELECT provider, (count(*) FILTER (WHERE id <= ${afterId}))::int AS n
+      FROM purchased_numbers
+      GROUP BY provider
+    )`);
+  }
+  const head =
+    ctes.length > 0 ? Prisma.sql`WITH ${Prisma.join(ctes, ", ")}` : Prisma.empty;
+  return Prisma.sql`
+    ${head}
+    UPDATE numbering_catalog_state
+    SET ${Prisma.join(columns, ", ")}, parsed_pass = ${pass}
+  `;
+}
+
+function zeroSql(pass: string, provider: string): Prisma.Sql | null {
+  const one = provider === "" ? null : sourceOf(provider);
+  if (provider !== "" && !one) return null;
+  const columns = one
+    ? [Prisma.sql`${Prisma.raw(one.parsed)} = 0`]
+    : SOURCES.map((item) => Prisma.sql`${Prisma.raw(item.parsed)} = 0`);
+  return Prisma.sql`
+    UPDATE numbering_catalog_state
+    SET ${Prisma.join(columns, ", ")}, parsed_pass = ${pass}
+  `;
+}
+
+/** One statement before the batches. It does not take a numbering-source lease. */
 export function parsedAlignSql(
   action: Exclude<ParsedAlign, { kind: "keep" }>,
-  input: { phase: string; epoch: number; provider: string; seenPass: string },
+  input: { phase: string; epoch: number; provider: string },
 ): Prisma.Sql | null {
   const guard = epochGuard(input.phase, input.epoch, input.provider);
   if (!guard) return null;
-  const where = Prisma.sql`WHERE id = 1 AND ${guard} AND parsed_pass = ${input.seenPass}`;
-  if (action.kind === "rename") {
-    return Prisma.sql`
-      UPDATE numbering_catalog_state
-      SET parsed_pass = ${action.pass}
-      ${where}
-    `;
-  }
-  if (action.kind === "zero") {
-    const one = input.provider === "" ? null : sourceOf(input.provider);
-    if (input.provider !== "" && !one) return null;
-    const columns = one
-      ? [Prisma.sql`${Prisma.raw(one.parsed)} = 0`]
-      : SOURCES.map((item) => Prisma.sql`${Prisma.raw(item.parsed)} = 0`);
-    return Prisma.sql`
-      UPDATE numbering_catalog_state
-      SET ${Prisma.join(columns, ", ")}, parsed_pass = ${action.pass}
-      ${where}
-    `;
-  }
-  const cte = countCte(action.table, action.afterId, input.provider);
-  const columns = assigned(input.provider, action.kind === "add");
-  if (!cte || !columns) return null;
-  return Prisma.sql`
-    ${cte}
-    UPDATE numbering_catalog_state
-    SET ${Prisma.join(columns, ", ")}, parsed_pass = ${action.pass}
-    ${where}
-  `;
+  const body =
+    action.kind === "zero"
+      ? zeroSql(action.pass, input.provider)
+      : action.kind === "free"
+        ? freeSql(action.pass, action.afterId, input.provider)
+        : purchasedSql(action.pass, action.afterId, input.provider, action.purchasedOnly);
+  if (!body) return null;
+  return Prisma.sql`${body} WHERE id = 1 AND ${guard}`;
 }
 
 export type ParsedViewInput = {

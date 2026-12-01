@@ -1,7 +1,13 @@
-# Current Phase — production (v1.349.3)
+# Current Phase — production (v1.349.4)
 
 **Status:** in production. Modules beyond Phase 7: phones, groups, cost estimate, RTU management, free numbers, purchased numbers, numbering sync, numbering load, numbering resource, CDR/FTP, geoip/pstn, geography/operators, VoIPmonitor CDR links, month traffic XLSX export, CDR month switcher, CDR month storage/purge, CDR statistics, client traffic detail, tariffs, number masks, marking and MAV, dial exceptions, Eltex SMG CDR, Eltex SMG syslog, Parking RADIUS journal, live transit calls, OPRS calls, cloud PBX domains and numbers, Zabbix graphs, outbound mail.
-**Date:** 2026-11-26
+**Date:** 2026-12-01
+
+## v1.349.4 — Parsed counts follow the decorate cursor
+
+This release does not migrate and does not rewrite catalog rows, the CDR journal, or settings. Do not stop `smg-syslog`. Keep a single `app` replica. Stop the old app before the new one starts, then start one new app. Do not deploy while a numbering chain or a manual load is running. Refresh the browser. Nothing is written to the switch. RTU activation is unchanged.
+
+«Разобрано» on every numbering source is written when a decorate side starts, from the rows already at or before the cursor. Each batch then adds only the rows it just committed. A restarted walk replaces the stored total instead of adding a new pass on top of it. «Купленные» and «Свободные» stay the last published counts. The progress line recounts once when a provider epoch changes during the walk.
 
 ## v1.349.3 — Cost estimate date format DD.MM.YYYY, HH:mm:ss
 

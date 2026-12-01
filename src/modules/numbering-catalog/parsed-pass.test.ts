@@ -28,20 +28,12 @@ function flattenSql(sql: Prisma.Sql): string {
   return text.join("");
 }
 
-const cursor = {
-  cursorPhase: "free",
-  cursorEpoch: 4,
-  cursorProvider: "",
-  parsedPass: "mask:4",
-};
-
 function align(over: Partial<Parameters<typeof parsedAlignAction>[0]> = {}) {
   return parsedAlignAction({
     phase: "free",
     epoch: 4,
     provider: "",
     afterId: "row-9",
-    ...cursor,
     purchasedOnly: false,
     ...over,
   });
@@ -80,48 +72,24 @@ describe("parsed pass", () => {
     expect(parsedPassName("provider-free", 2, "Other")).toBeNull();
   });
 
-  it("replaces an old mask counter with the rows at the cursor", () => {
-    expect(align()).toEqual({
-      kind: "replace",
-      pass: "mask:free:4",
-      table: "free_numbers",
-      afterId: "row-9",
-    });
+  it("sets the free side from the cursor and zeros an empty cursor", () => {
+    expect(align()).toEqual({ kind: "free", pass: "mask:free:4", afterId: "row-9" });
     expect(align({ afterId: "" })).toEqual({ kind: "zero", pass: "mask:free:4" });
-    expect(
-      align({ parsedPass: "mask:free:4", cursorPhase: "free", afterId: "row-9" }),
-    ).toEqual({ kind: "keep" });
+    expect(align({ forceZero: true })).toEqual({ kind: "zero", pass: "mask:free:4" });
   });
 
-  it("keeps the free totals when the purchased side starts", () => {
-    expect(
-      align({
-        phase: "purchased",
-        afterId: "",
-        parsedPass: "mask:free:4",
-        cursorPhase: "free",
-      }),
-    ).toEqual({ kind: "rename", pass: "mask:purchased:4" });
-    expect(
-      align({
-        phase: "purchased",
-        afterId: "",
-        parsedPass: "mask:purchased:4",
-        cursorPhase: "free",
-      }),
-    ).toEqual({ kind: "keep" });
-    expect(
-      align({
-        phase: "purchased",
-        afterId: "row-2",
-        parsedPass: "mask:free:4",
-        cursorPhase: "purchased",
-      }),
-    ).toEqual({
-      kind: "add",
+  it("rebuilds the purchased side from free rows plus the purchased cursor", () => {
+    expect(align({ phase: "purchased", afterId: "" })).toEqual({
+      kind: "purchased",
       pass: "mask:purchased:4",
-      table: "purchased_numbers",
+      afterId: "",
+      purchasedOnly: false,
+    });
+    expect(align({ phase: "purchased", afterId: "row-2" })).toEqual({
+      kind: "purchased",
+      pass: "mask:purchased:4",
       afterId: "row-2",
+      purchasedOnly: false,
     });
     expect(
       align({
@@ -129,19 +97,19 @@ describe("parsed pass", () => {
         epoch: 2,
         provider: "MCN Telecom",
         afterId: "",
-        parsedPass: "",
-        cursorPhase: "",
-        cursorEpoch: 0,
-        cursorProvider: "",
         purchasedOnly: true,
       }),
-    ).toEqual({ kind: "zero", pass: "provider:MCN Telecom:purchased:2" });
-  });
-
-  it("zeros a side whose cursor jumped home", () => {
-    expect(align({ forceZero: true, parsedPass: "mask:free:4" })).toEqual({
-      kind: "zero",
-      pass: "mask:free:4",
+    ).toEqual({
+      kind: "purchased",
+      pass: "provider:MCN Telecom:purchased:2",
+      afterId: "",
+      purchasedOnly: true,
+    });
+    expect(align({ phase: "purchased", afterId: "row-2", forceZero: true })).toEqual({
+      kind: "purchased",
+      pass: "mask:purchased:4",
+      afterId: "",
+      purchasedOnly: false,
     });
   });
 
@@ -177,53 +145,94 @@ describe("parsed pass", () => {
     });
   });
 
-  it("writes one provider and does not scan on a rename", () => {
-    const replace = parsedAlignSql(
-      { kind: "replace", pass: "mask:free:4", table: "free_numbers", afterId: "row-9" },
-      { phase: "free", epoch: 4, provider: "", seenPass: "mask:4" },
+  it("writes the free baseline once per provider and does not require the old pass", () => {
+    const free = parsedAlignSql(
+      { kind: "free", pass: "mask:free:4", afterId: "row-9" },
+      { phase: "free", epoch: 4, provider: "" },
     );
-    expect(replace).not.toBeNull();
-    if (!replace) return;
-    const text = flattenSql(replace);
+    expect(free).not.toBeNull();
+    if (!free) return;
+    const text = flattenSql(free);
     expect(text).toContain("id <=");
+    expect(text).toContain("FILTER");
     expect(text).toContain("GROUP BY provider");
     expect(text).toContain("sipout_parsed");
-    expect(text).toContain("mcn_parsed");
+    expect(text).toContain("finenumbers_parsed");
     expect(text).not.toContain("free_numbers_provider");
-    expect(sqlValues(replace)).toContain("row-9");
-    expect(sqlValues(replace)).toContain("mask:free:4");
+    expect(text).not.toContain("AND parsed_pass");
+    expect(sqlValues(free)).toContain("row-9");
+    expect(sqlValues(free)).toContain("mask:free:4");
 
     const one = parsedAlignSql(
-      {
-        kind: "replace",
-        pass: "provider:MCN Telecom:free:2",
-        table: "free_numbers",
-        afterId: "row-9",
-      },
-      {
-        phase: "provider-free",
-        epoch: 2,
-        provider: "MCN Telecom",
-        seenPass: "provider:MCN Telecom:2",
-      },
+      { kind: "free", pass: "provider:MCN Telecom:free:2", afterId: "row-9" },
+      { phase: "provider-free", epoch: 2, provider: "MCN Telecom" },
     );
     expect(one).not.toBeNull();
     if (!one) return;
     const oneText = flattenSql(one);
+    expect(oneText).toContain("free_numbers");
     expect(oneText).toContain("mcn_parsed");
     expect(oneText).toContain("mcn_epoch");
+    expect(oneText).toContain("id <=");
     expect(oneText).not.toContain("sipout_parsed");
     expect(oneText).not.toContain("GROUP BY provider");
+    expect(oneText).not.toContain("AND parsed_pass");
+  });
 
-    const rename = parsedAlignSql(
-      { kind: "rename", pass: "mask:purchased:4" },
-      { phase: "purchased", epoch: 4, provider: "", seenPass: "mask:free:4" },
+  it("rebuilds purchased counters without wiping a settled free side", () => {
+    const bought = parsedAlignSql(
+      {
+        kind: "purchased",
+        pass: "mask:purchased:4",
+        afterId: "row-2",
+        purchasedOnly: false,
+      },
+      { phase: "purchased", epoch: 4, provider: "" },
     );
-    expect(rename).not.toBeNull();
-    if (!rename) return;
-    const renameText = flattenSql(rename);
-    expect(renameText).toContain("parsed_pass");
-    expect(renameText).not.toContain("free_numbers");
-    expect(renameText).not.toContain("id <=");
+    expect(bought).not.toBeNull();
+    if (!bought) return;
+    const text = flattenSql(bought);
+    expect(text).toContain("free_numbers");
+    expect(text).toContain("purchased_numbers");
+    expect(text).toContain("sipout_epoch = sipout_done");
+    expect(text).toContain("finenumbers_epoch = finenumbers_done");
+    expect(text).toContain("id <=");
+    expect(text).toContain("aurora_parsed");
+    expect(text).not.toContain("AND parsed_pass");
+
+    const only = parsedAlignSql(
+      {
+        kind: "purchased",
+        pass: "provider:MCN Telecom:purchased:2",
+        afterId: "row-4",
+        purchasedOnly: true,
+      },
+      { phase: "provider-purchased", epoch: 2, provider: "MCN Telecom" },
+    );
+    expect(only).not.toBeNull();
+    if (!only) return;
+    const onlyText = flattenSql(only);
+    expect(onlyText).toContain("purchased_numbers");
+    expect(onlyText).toContain("id <=");
+    expect(onlyText).toContain("mcn_parsed");
+    expect(onlyText).not.toContain("free_numbers");
+    expect(onlyText).not.toContain("sipout_parsed");
+
+    const empty = parsedAlignSql(
+      {
+        kind: "purchased",
+        pass: "provider:MCN Telecom:purchased:2",
+        afterId: "",
+        purchasedOnly: true,
+      },
+      { phase: "provider-purchased", epoch: 2, provider: "MCN Telecom" },
+    );
+    expect(empty).not.toBeNull();
+    if (!empty) return;
+    const emptyText = flattenSql(empty);
+    expect(emptyText).toContain("mcn_parsed = 0");
+    expect(emptyText).not.toContain("free_numbers");
+    expect(emptyText).not.toContain("purchased_numbers");
+    expect(emptyText).not.toContain("id <=");
   });
 });
