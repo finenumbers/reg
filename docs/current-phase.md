@@ -1,7 +1,13 @@
-# Current Phase — production (v1.349.4)
+# Current Phase — production (v1.350.0)
 
 **Status:** in production. Modules beyond Phase 7: phones, groups, cost estimate, RTU management, free numbers, purchased numbers, numbering sync, numbering load, numbering resource, CDR/FTP, geoip/pstn, geography/operators, VoIPmonitor CDR links, month traffic XLSX export, CDR month switcher, CDR month storage/purge, CDR statistics, client traffic detail, tariffs, number masks, marking and MAV, dial exceptions, Eltex SMG CDR, Eltex SMG syslog, Parking RADIUS journal, live transit calls, OPRS calls, cloud PBX domains and numbers, Zabbix graphs, outbound mail.
-**Date:** 2026-12-01
+**Date:** 2026-12-03
+
+## v1.350.0 — Faster catalog mask pass
+
+This release does not migrate and does not rewrite catalog rows, the CDR journal, or settings on startup. Do not stop `smg-syslog`. Keep a single `app` replica. Stop the old app before the new one starts, then start one new app. Do not deploy while a numbering chain or a manual load is running. Refresh the browser. Nothing is written to the switch. RTU activation is unchanged.
+
+The decorate walk that fills mask, type, sale, and premium keeps the same tariff, digit-split, and PSTN functions. It looks the mask up from an in-memory index after that generation of the mask file matches the SQL fit, literal, and repeat rules. A mismatch, or a check that has not finished, keeps the previous SQL lookup. A restarted walk continues from the stored cursor. A new mask file checks the index again. A tariff file still resplits ABC and city first, then the mask pass. A source load still decorates only that provider and only the side it wrote.
 
 ## v1.349.4 — Parsed counts follow the decorate cursor
 

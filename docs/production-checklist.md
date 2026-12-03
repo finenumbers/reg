@@ -54,6 +54,8 @@ Optional publish ports: `APP_PUBLISH_PORT`, `POSTGRES_PUBLISH_PORT`.
 
 ## 3. Database
 
+v1.350.0 does not migrate and does not rewrite catalog rows, the CDR journal, or settings on startup. Do not stop `smg-syslog`. Keep a single `app` replica. Stop the old app before the new one starts, then start one new app. Do not deploy while a numbering chain or a manual load is running. Refresh the browser. The decorate mask pass keeps the same tariff, digit-split, and PSTN rules and uses an in-memory mask index only after that mask-file generation matches them. A mismatch keeps the previous SQL lookup. The walk continues from the stored cursor. Nothing is written to the switch. RTU activation is unchanged.
+
 v1.349.4 does not migrate and does not rewrite catalog rows, the CDR journal, or settings. Do not stop `smg-syslog`. Keep a single `app` replica. Stop the old app before the new one starts, then start one new app. Do not deploy while a numbering chain or a manual load is running. Refresh the browser. «Разобрано» is rewritten at each decorate side from the rows already behind the cursor, so a restarted walk does not add the new pass to the old total. Nothing is written to the switch. RTU activation is unchanged.
 
 v1.349.3 does not migrate and does not rewrite catalog rows, the CDR journal, or settings. Do not stop `smg-syslog`. Keep a single `app` replica. Stop the old app before the new one starts, then start one new app. Refresh the browser. «Расчет затрат» formats «Дата» as `ДД.ММ.ГГГГ, ЧЧ:ММ:СС`. Nothing is written to the switch. RTU activation is unchanged.

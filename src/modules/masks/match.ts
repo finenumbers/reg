@@ -37,14 +37,14 @@ export type MaskCandidate = {
   premium: string | null;
 };
 
-type MaskMatch = {
+export type MaskMatch = {
   mask: string;
   maskType: string;
   purchase: string;
   premium: string;
 };
 
-type MaskMatchInput = {
+export type MaskMatchInput = {
   city: string;
   cityAlert: boolean;
   abc: string;
@@ -52,7 +52,7 @@ type MaskMatchInput = {
 };
 
 /** Category of the mask catalog, or null when the row has no mask. */
-function maskCategory(city: string, cityAlert: boolean): string | null {
+export function maskCategory(city: string, cityAlert: boolean): string | null {
   const trimmed = city.trim();
   if (trimmed === MOBILE_RF_DIRECTION) return MASK_CATEGORY_MOBILE;
   if (trimmed === FREE_CALL_DIRECTION) return MASK_CATEGORY_FREE;
@@ -64,7 +64,7 @@ function maskCategory(city: string, cityAlert: boolean): string | null {
  * 0 is the screen ABC, 1 is that ABC without one leading 7, 2 is an empty
  * catalog ABC. Null means this catalog ABC is a different code.
  */
-function maskAbcRank(
+export function maskAbcRank(
   maskAbc: string | null | undefined,
   screenAbc: string,
 ): number | null {
@@ -124,7 +124,7 @@ export function maskRepeats(mask: string): number {
   return count;
 }
 
-function better(
+export function maskOutranks(
   next: { literals: number; repeats: number; rank: number; sortIndex: number },
   best: { literals: number; repeats: number; rank: number; sortIndex: number },
 ): boolean {
@@ -162,7 +162,7 @@ export function matchNumberMask(
       rank,
       sortIndex: row.sortIndex,
     };
-    if (best == null || bestScore == null || better(score, bestScore)) {
+    if (best == null || bestScore == null || maskOutranks(score, bestScore)) {
       best = row;
       bestScore = score;
     }

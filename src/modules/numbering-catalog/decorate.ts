@@ -7,6 +7,13 @@
 import { Prisma } from "@/generated/prisma/client";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/db";
+import {
+  buildMaskIndex,
+  indexAgrees,
+  maskFitProbes,
+  type MaskIndex,
+} from "@/modules/masks/mask-index";
+import { maskLiterals, maskRepeats, type MaskCandidate } from "@/modules/masks/match";
 import { isLockTimeout } from "@/modules/numbering-sync/db-retry";
 import { SyncBusy } from "@/modules/numbering-sync/errors";
 import { RESPLIT_LOCKS } from "@/modules/numbering-sync/locks";
@@ -877,7 +884,10 @@ export function saveCursorSql(
   provider: string,
   afterId: string,
   adds: Partial<Record<CatalogProvider, number>> = {},
+  seenCursor: string | null = null,
 ): Prisma.Sql {
+  const seen =
+    seenCursor == null ? Prisma.empty : Prisma.sql`AND cursor_after = ${seenCursor}`;
   return Prisma.sql`
     UPDATE numbering_catalog_state
     SET cursor_phase = ${phase},
@@ -887,6 +897,7 @@ export function saveCursorSql(
         ${parsedCursorSql(phase, epoch, provider, adds)}
     WHERE id = 1
       ${cursorGuard(phase, epoch, provider)}
+      ${seen}
   `;
 }
 
@@ -915,9 +926,10 @@ async function saveCursor(
   provider: string,
   afterId: string,
   adds: Partial<Record<CatalogProvider, number>>,
+  seenCursor: string | null = null,
 ): Promise<void> {
   const saved = await tx.$executeRaw(
-    saveCursorSql(phase, epoch, provider, afterId, adds),
+    saveCursorSql(phase, epoch, provider, afterId, adds, seenCursor),
   );
   if (Number(saved) !== 1) throw new EpochMoved();
 }
@@ -933,12 +945,433 @@ function parsedAdds(
   return adds;
 }
 
+function maskPhase(phase: string): boolean {
+  return (
+    phase === "free" ||
+    phase === "purchased" ||
+    phase === "bootstrap-free" ||
+    phase === "bootstrap-purchased" ||
+    phase === "provider-free" ||
+    phase === "provider-purchased"
+  );
+}
+
+function purchasedPhase(phase: string): boolean {
+  return (
+    phase === "purchased" ||
+    phase === "bootstrap-purchased" ||
+    phase === "provider-purchased"
+  );
+}
+
+/** Tariff, geography, and PSTN for one page. The mask cells are filled in memory. */
+export function catalogMaskReadSql(
+  phase: string,
+  afterId: string,
+  provider: CatalogProvider | null,
+): Prisma.Sql {
+  const purchased = purchasedPhase(phase);
+  const table = purchased ? Prisma.raw("purchased_numbers") : Prisma.raw("free_numbers");
+  const city = cityLabelSql(Prisma.sql`geo.direction`);
+  const alert = cityAlertSql(Prisma.sql`geo.direction`);
+  const only = providerWhere(provider);
+  const clientSelect = purchased
+    ? Prisma.sql`COALESCE(exact_client.client, national_client.client, '') AS client,`
+    : Prisma.empty;
+  const clientJoin = purchased
+    ? Prisma.sql`
+        LEFT JOIN exact_client ON exact_client.phone = batch.e164
+        LEFT JOIN national_client
+          ON exact_client.client IS NULL
+         AND batch.e164 ~ ${ELEVEN}
+         AND national_client.national = substring(batch.e164 FROM 2)`
+    : Prisma.empty;
+  const clientCte = purchased ? Prisma.sql`, ${clientCtes()}` : Prisma.empty;
+  return Prisma.sql`
+    WITH batch AS (
+      SELECT id, e164, provider
+      FROM ${table}
+      WHERE id > ${afterId}
+        ${only}
+      ORDER BY id
+      LIMIT ${BATCH}
+    )
+    ${clientCte}
+    , read_rows AS (
+      SELECT
+        batch.id,
+        batch.e164,
+        batch.provider,
+        COALESCE(split.abc, '') AS abc,
+        COALESCE(split.telephone, '') AS telephone,
+        ${city} AS city,
+        ${alert} AS city_alert,
+        COALESCE(btrim(geo.region), '') AS region,
+        ${clientSelect}
+        ${PSTN_COLUMNS}
+      FROM batch
+      LEFT JOIN LATERAL cdr_tariff_geo(batch.e164) AS geo ON TRUE
+      LEFT JOIN LATERAL geography_digit_split(geo.abc, geo.numbering, batch.e164) AS split ON TRUE
+      ${pstnLateral(Prisma.sql`batch.e164`)}
+      ${clientJoin}
+    )
+    SELECT * FROM read_rows
+  `;
+}
+
+/** Same columns as the mask batch update. Provider purchase and subscription stay. */
+export function catalogMaskWriteSql(phase: string, payload: string): Prisma.Sql {
+  const purchased = purchasedPhase(phase);
+  const table = purchased ? Prisma.raw("purchased_numbers") : Prisma.raw("free_numbers");
+  const clientSet = purchased ? Prisma.sql`client = v.client,` : Prisma.empty;
+  return Prisma.sql`
+    WITH incoming AS (
+      SELECT *
+      FROM jsonb_to_recordset(${payload}::jsonb) AS v(
+        id text,
+        e164 text,
+        abc text,
+        telephone text,
+        city text,
+        region text,
+        mask text,
+        mask_type text,
+        sale text,
+        premium text,
+        pstn_operator text,
+        pstn_geography text,
+        pstn_hits int,
+        client text
+      )
+    ),
+    updated AS (
+      UPDATE ${table} AS n
+      SET
+        abc = v.abc,
+        "number" = v.telephone,
+        city = v.city,
+        region = v.region,
+        mask = v.mask,
+        "maskType" = v.mask_type,
+        sale = v.sale,
+        premium = v.premium,
+        ${clientSet}
+        operator = COALESCE(v.pstn_operator, n.operator),
+        geography = COALESCE(v.pstn_geography, n.geography),
+        pstn_hits = v.pstn_hits
+      FROM incoming v
+      WHERE n.id = v.id
+        AND n.e164 = v.e164
+      RETURNING n.id, n.provider
+    )
+    SELECT id, provider FROM updated ORDER BY id
+  `;
+}
+
+/** A live row whose e164 changed since the read. Deleted rows are not here. */
+export function catalogMaskDriftSql(phase: string, payload: string): Prisma.Sql {
+  const table = purchasedPhase(phase)
+    ? Prisma.raw("purchased_numbers")
+    : Prisma.raw("free_numbers");
+  return Prisma.sql`
+    SELECT count(*)::int AS changed
+    FROM jsonb_to_recordset(${payload}::jsonb) AS v(id text, e164 text)
+    JOIN ${table} AS n ON n.id = v.id AND n.e164 IS DISTINCT FROM v.e164
+  `;
+}
+
+/** Mismatch count only. The probe values stay in parameters. */
+export function maskFitsParitySql(
+  probes: readonly { mask: string; telephone: string; expect: boolean }[],
+): Prisma.Sql {
+  const values = probes.map(
+    (probe) => Prisma.sql`(${probe.mask}::text, ${probe.telephone}::text, ${probe.expect}::boolean)`,
+  );
+  return Prisma.sql`
+    SELECT count(*)::int AS mismatches
+    FROM (VALUES ${Prisma.join(values)}) AS p(mask, telephone, expect)
+    WHERE rtu_mask_fits(p.mask, p.telephone) IS DISTINCT FROM p.expect
+  `;
+}
+
+const DECORATE_SLOT = "reg.decorate.slot";
+const FIT_CHUNK = 200;
+const AGREE_CHUNK = 40;
+
+type DecorateSlot = {
+  chain: Promise<void>;
+  poisoned: boolean;
+  generation: number;
+  index: MaskIndex | null;
+  lastRetryLog: number;
+};
+
+function decorateSlot(): DecorateSlot {
+  const holder = globalThis as typeof globalThis & { [DECORATE_SLOT]?: DecorateSlot };
+  const existing = holder[DECORATE_SLOT];
+  if (existing) return existing;
+  const created: DecorateSlot = {
+    chain: Promise.resolve(),
+    poisoned: false,
+    generation: -1,
+    index: null,
+    lastRetryLog: 0,
+  };
+  holder[DECORATE_SLOT] = created;
+  return created;
+}
+
+function yieldTurn(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
+function plainMaskError(): Error {
+  return new Error("Сверка масок не выполнена.");
+}
+
+function poisonMaskIndex(slot: DecorateSlot): void {
+  slot.poisoned = true;
+  slot.index = null;
+  logger.error("numbering.decorate.mask-index", {
+    message: "Сверка масок не сошлась. Каталог считается прежним запросом.",
+  });
+}
+
+type MaskFileRow = MaskCandidate & { literals: number; repeats: number };
+
+function asMaskRow(row: MaskFileRow): MaskCandidate {
+  return {
+    sortIndex: Number(row.sortIndex),
+    digitLength: Number(row.digitLength),
+    category: row.category,
+    abc: row.abc,
+    mask: row.mask,
+    maskType: row.maskType,
+    purchase: row.purchase,
+    premium: row.premium,
+  };
+}
+
+async function loadMaskFile(): Promise<{ generation: number; rows: MaskCandidate[] } | "mismatch"> {
+  try {
+    return await prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT set_config('statement_timeout', '20s', true)`;
+        const state = await tx.$queryRaw<{ generation: number }[]>`
+          SELECT generation FROM number_mask_import_state WHERE id = 1
+        `;
+        const generation = Number(state[0]?.generation ?? 0);
+        const loaded = await tx.$queryRaw<MaskFileRow[]>`
+          SELECT
+            "sortIndex",
+            "digitLength",
+            category,
+            abc,
+            mask,
+            "maskType",
+            purchase,
+            premium,
+            rtu_mask_literals(mask)::int AS literals,
+            rtu_mask_repeats(mask)::int AS repeats
+          FROM number_masks
+          ORDER BY "sortIndex"
+        `;
+        const rows = loaded.map(asMaskRow);
+        for (let i = 0; i < loaded.length; i += 1) {
+          const raw = loaded[i];
+          const row = rows[i];
+          if (!raw || !row) return "mismatch";
+          if (maskLiterals(row.mask) !== Number(raw.literals)) return "mismatch";
+          if (maskRepeats(row.mask) !== Number(raw.repeats)) return "mismatch";
+        }
+        for (let start = 0; start < rows.length; start += FIT_CHUNK) {
+          const probes = rows
+            .slice(start, start + FIT_CHUNK)
+            .flatMap((row) => maskFitProbes(row.mask));
+          if (probes.length === 0) continue;
+          const found = await tx.$queryRaw<{ mismatches: number }[]>(maskFitsParitySql(probes));
+          if (Number(found[0]?.mismatches ?? 0) !== 0) return "mismatch";
+        }
+        return { generation, rows };
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+        maxWait: 10_000,
+        timeout: 60_000,
+      },
+    );
+  } catch {
+    throw plainMaskError();
+  }
+}
+
+async function generationNow(): Promise<number> {
+  try {
+    const state = await prisma.$queryRaw<{ generation: number }[]>`
+      SELECT generation FROM number_mask_import_state WHERE id = 1
+    `;
+    return Number(state[0]?.generation ?? 0);
+  } catch {
+    throw plainMaskError();
+  }
+}
+
+async function readyMaskIndex(): Promise<MaskIndex | null> {
+  const slot = decorateSlot();
+  if (slot.poisoned) return null;
+  const generation = await generationNow();
+  if (slot.index && slot.generation === generation) return slot.index;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const loaded = await loadMaskFile();
+    if (loaded === "mismatch") {
+      poisonMaskIndex(slot);
+      return null;
+    }
+    const index = buildMaskIndex(loaded.rows);
+    for (let start = 0; start < loaded.rows.length; start += AGREE_CHUNK) {
+      if (!indexAgrees(index, loaded.rows, start, AGREE_CHUNK)) {
+        poisonMaskIndex(slot);
+        return null;
+      }
+      await yieldTurn();
+    }
+    if (loaded.rows.length === 0 && !indexAgrees(index, loaded.rows, 0, 0)) {
+      poisonMaskIndex(slot);
+      return null;
+    }
+    const again = await generationNow();
+    if (again !== loaded.generation) continue;
+    slot.generation = again;
+    slot.index = index;
+    return index;
+  }
+  throw plainMaskError();
+}
+
+type MaskReadRow = {
+  id: string;
+  e164: string;
+  provider: string | null;
+  abc: string;
+  telephone: string;
+  city: string;
+  city_alert: boolean | null;
+  region: string;
+  client?: string | null;
+  pstn_operator: string | null;
+  pstn_geography: string | null;
+  pstn_hit_count: number | null;
+};
+
+function asFlag(value: unknown): boolean {
+  return value === true || value === "t" || value === "true";
+}
+
+function maskPayload(rows: readonly MaskReadRow[], index: MaskIndex): string {
+  return JSON.stringify(
+    rows.map((row) => {
+      const hit = index.lookup({
+        city: row.city ?? "",
+        cityAlert: asFlag(row.city_alert),
+        abc: row.abc ?? "",
+        telephone: row.telephone ?? "",
+      });
+      const hits = Number(row.pstn_hit_count ?? 0);
+      return {
+        id: row.id,
+        e164: row.e164,
+        abc: row.abc ?? "",
+        telephone: row.telephone ?? "",
+        city: row.city ?? "",
+        region: row.region ?? "",
+        mask: hit?.mask ?? "",
+        mask_type: hit?.maskType ?? "",
+        sale: hit?.purchase ?? "",
+        premium: hit?.premium ?? "",
+        pstn_operator: hits === 1 ? row.pstn_operator : null,
+        pstn_geography: hits === 1 ? row.pstn_geography : null,
+        pstn_hits: hits === 1 || hits === 2 ? hits : 0,
+        client: row.client ?? "",
+      };
+    }),
+  );
+}
+
+async function runFastMaskBatch(
+  index: MaskIndex,
+  phase: string,
+  afterId: string,
+  epoch: number,
+  provider: CatalogProvider | null,
+): Promise<{ ids: string[]; outcome: "ok" | "moved" }> {
+  let read: MaskReadRow[];
+  try {
+    read = await prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT set_config('statement_timeout', '30s', true)`;
+        return tx.$queryRaw<MaskReadRow[]>(catalogMaskReadSql(phase, afterId, provider));
+      },
+      { maxWait: 10_000, timeout: 40_000 },
+    );
+  } catch (error) {
+    if (isLockTimeout(error)) throw error;
+    throw new Error("Не удалось прочитать каталог.");
+  }
+  if (read.length === 0) return { ids: [], outcome: "ok" };
+  const payload = maskPayload(read, index);
+  const lastId = read[read.length - 1]?.id ?? "";
+  try {
+    const ids = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('statement_timeout', '55s', true)`;
+      for (const sql of RESPLIT_LOCKS) {
+        const locked = await tx.$queryRaw<{ run_id: string | null; fresh: boolean }[]>(
+          Prisma.raw(sql),
+        );
+        const row = locked[0];
+        if (row?.run_id && row.fresh) throw new SyncBusy();
+      }
+      const drift = await tx.$queryRaw<{ changed: number }[]>(
+        catalogMaskDriftSql(phase, payload),
+      );
+      if (Number(drift[0]?.changed ?? 0) > 0) {
+        throw new Error("Номер в каталоге уже другой.");
+      }
+      const updated = await tx.$queryRaw<{ id: string; provider: string | null }[]>(
+        catalogMaskWriteSql(phase, payload),
+      );
+      await saveCursor(
+        tx,
+        phase,
+        epoch,
+        provider ?? "",
+        lastId,
+        parsedAdds(updated),
+        afterId,
+      );
+      return read.map((row) => row.id);
+    }, BATCH_TX);
+    return { ids, outcome: "ok" };
+  } catch (error) {
+    if (isEpochMoved(error) || error instanceof SyncBusy || isLockTimeout(error)) throw error;
+    throw new Error("Не удалось записать разобранный каталог.");
+  }
+}
+
 async function runWorkBatch(
   phase: string,
   afterId: string,
   epoch: number,
   provider: CatalogProvider | null,
 ): Promise<{ ids: string[]; outcome: "ok" | "moved" }> {
+  if (maskPhase(phase)) {
+    try {
+      const index = await readyMaskIndex();
+      if (index) return await runFastMaskBatch(index, phase, afterId, epoch, provider);
+    } catch (error) {
+      if (isEpochMoved(error)) return { ids: [], outcome: "moved" };
+      throw error;
+    }
+  }
   try {
     const ids = await prisma.$transaction(async (tx) => {
       for (const sql of RESPLIT_LOCKS) {
@@ -1402,9 +1835,6 @@ async function settleDebt(): Promise<void> {
   }
 }
 
-let chain: Promise<void> = Promise.resolve();
-let lastRetryLog = 0;
-
 function decorateError(error: unknown): string {
   return error instanceof Error ? error.message : "Не удалось обновить каталог.";
 }
@@ -1414,10 +1844,11 @@ function wait(ms: number): Promise<void> {
 }
 
 function enqueue(task: () => Promise<void>): void {
-  chain = chain.then(task).catch((error: unknown) => {
+  const slot = decorateSlot();
+  slot.chain = slot.chain.then(task).catch((error: unknown) => {
     const now = Date.now();
-    if (now - lastRetryLog >= 60_000) {
-      lastRetryLog = now;
+    if (now - slot.lastRetryLog >= 60_000) {
+      slot.lastRetryLog = now;
       logger.error("numbering.decorate.retry", { message: decorateError(error) });
     }
   });
@@ -1429,18 +1860,19 @@ async function settleUntilClear(): Promise<void> {
       await settleDebt();
       return;
     } catch (error) {
+      const slot = decorateSlot();
       if (error instanceof SyncBusy || isLockTimeout(error)) {
         const now = Date.now();
-        if (now - lastRetryLog >= 60_000) {
-          lastRetryLog = now;
+        if (now - slot.lastRetryLog >= 60_000) {
+          slot.lastRetryLog = now;
           logger.error("numbering.decorate.retry", {
             message: "Каталог занят загрузкой.",
           });
         }
       } else {
         const now = Date.now();
-        if (now - lastRetryLog >= 60_000) {
-          lastRetryLog = now;
+        if (now - slot.lastRetryLog >= 60_000) {
+          slot.lastRetryLog = now;
           logger.error("numbering.decorate.retry", { message: decorateError(error) });
         }
       }
@@ -1451,8 +1883,8 @@ async function settleUntilClear(): Promise<void> {
 
 /** The queue is busy until every stored epoch has been caught up. */
 export function whenDecorateIdle(): Promise<void> {
-  const pending = chain;
-  return pending.then(() => chain);
+  const pending = decorateSlot().chain;
+  return pending.then(() => decorateSlot().chain);
 }
 
 export function requestCatalogDecorate(_scope?: DecorateScope): void {

@@ -11,8 +11,12 @@ import {
   PAUSE_MS,
   bumpMaskDebtSql,
   bumpTariffDebtSql,
+  catalogMaskDriftSql,
+  catalogMaskReadSql,
+  catalogMaskWriteSql,
   freeMaskBatchSql,
   markDecorateDoneSql,
+  maskFitsParitySql,
   nextDecorateStep,
   providerLiteral,
   snapshotAfterDebt,
@@ -312,6 +316,50 @@ describe("catalog decorate", () => {
     expect(
       sqlValues(saveCursorSql("purchased", 3, "", "row", { "MCN Telecom": 4 })),
     ).toContain("mask:purchased:3");
+    const seenFree = flattenSql(saveCursorSql("free", 3, "", "next", {}, "prev"));
+    expect(seenFree).toContain("mask_epoch");
+    expect(seenFree).toContain("AND cursor_after");
+    const seenProvider = flattenSql(
+      saveCursorSql("provider-free", 2, "MCN Telecom", "next", {}, "prev"),
+    );
+    expect(seenProvider).toContain("mcn_epoch");
+    expect(seenProvider).toContain("AND cursor_after");
+    expect(seenProvider).not.toContain("mask_epoch");
+    const seenBootstrap = flattenSql(saveCursorSql("bootstrap-free", 0, "", "next", {}, ""));
+    expect(seenBootstrap).toContain("decorate_generation");
+    expect(seenBootstrap).toContain("AND cursor_after");
+    const freeRead = flattenSql(catalogMaskReadSql("free", "", "SipOut"));
+    expect(freeRead).toContain("cdr_tariff_geo");
+    expect(freeRead).toContain("geography_digit_split");
+    expect(freeRead).toContain("pstn_range_snapshot");
+    expect(freeRead).toContain("provider = 'SipOut'");
+    expect(freeRead).not.toContain("rtu_mask_lookup");
+    expect(freeRead).not.toContain("exact_client");
+    const purchasedRead = flattenSql(catalogMaskReadSql("purchased", "", null));
+    expect(purchasedRead).toContain("exact_client");
+    expect(purchasedRead).toContain("AS client");
+    expect(purchasedRead).not.toContain("rtu_mask_lookup");
+    const freeWrite = flattenSql(catalogMaskWriteSql("free", "[]"));
+    expect(freeWrite).toContain("n.e164 = v.e164");
+    expect(freeWrite).toContain("sale = v.sale");
+    expect(freeWrite).toContain("operator = COALESCE(v.pstn_operator, n.operator)");
+    expect(freeWrite).toContain("geography = COALESCE(v.pstn_geography, n.geography)");
+    expect(freeWrite).not.toContain("purchase =");
+    expect(freeWrite).not.toContain("subscription =");
+    expect(freeWrite).not.toContain("client =");
+    const purchasedWrite = flattenSql(catalogMaskWriteSql("provider-purchased", "[]"));
+    expect(purchasedWrite).toContain("client = v.client");
+    expect(purchasedWrite).toContain("purchased_numbers");
+    expect(purchasedWrite).not.toContain("purchase =");
+    const drift = flattenSql(catalogMaskDriftSql("provider-free", "[]"));
+    expect(drift).toContain("free_numbers");
+    expect(drift).toContain("IS DISTINCT FROM");
+    const parity = maskFitsParitySql([{ mask: "AAAAAAA", telephone: "1234567", expect: true }]);
+    const parityText = flattenSql(parity);
+    expect(parityText).toContain("count(*)::int AS mismatches");
+    expect(parityText).toContain("rtu_mask_fits");
+    expect(parityText).toContain("IS DISTINCT FROM");
+    expect(parityText).not.toContain("1234567");
     expect(flattenSql(freeMaskBatchSql("", null))).toContain("n.provider");
     expect(flattenSql(purchasedFullBatchSql("", null))).toContain("n.provider");
     expect(flattenSql(purchasedClientBatchSql(""))).not.toContain("n.provider");
