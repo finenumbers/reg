@@ -8,6 +8,7 @@
 import {
   DUPLICATE_NUMBER,
   KDU_WITHOUT_RUSSIA,
+  freeTypeIdsNotRequested,
   isKduType,
   leafRegionIds,
   planFreeCells,
@@ -515,6 +516,9 @@ export async function runExolveFreeWalk(deps: ExolveFreeDeps): Promise<ExolveWal
   if (!("directory" in loaded)) return loaded;
   const cells = planFreeCells(loaded.directory);
   if (!cells.ok) return failed(cells.error);
+  for (const typeId of freeTypeIdsNotRequested(loaded.directory)) {
+    await deps.log?.(`free type=${typeId} skipped`);
+  }
   const chosen = await chooseFreeRandom(deps, loaded.directory, cells.cells.length);
   if (!("mode" in chosen)) return chosen;
   const free = await readFree(deps, cells.cells, chosen.mode);

@@ -8,6 +8,7 @@ import {
   PAGE_TOO_LONG,
   PLATFORM_ERROR,
   PLATFORM_REJECTED,
+  freeTypeIdsNotRequested,
   leafRegionIds,
   parseDirectory,
   parseFree,
@@ -278,9 +279,8 @@ describe("Exolve page parse", () => {
     expect(
       cells.cells.filter((cell) => cell.typeId === 1104).map((cell) => cell.categoryId),
     ).toEqual([10000, 10010, 10020, 10030, 10040, 10050]);
-    expect(cells.cells.filter((cell) => cell.typeId === 1107)).toEqual([
-      { typeId: 1107, categoryId: 10003, regionId: 10257 },
-    ]);
+    expect(freeTypeIdsNotRequested(parsed.directory)).toEqual([1107]);
+    expect(cells.cells.filter((cell) => cell.typeId === 1107)).toEqual([]);
     expect(cells.cells.some((cell) => cell.typeId === 1106)).toBe(false);
     expect(cells.cells.every((cell) => cell.regionId === 10257)).toBe(true);
   });

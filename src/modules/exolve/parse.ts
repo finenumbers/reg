@@ -372,6 +372,17 @@ function categoryIdsFor(type: DirectoryType): number[] {
   return type.categories.map((category) => category.categoryId);
 }
 
+function isListedFreeType(typeId: number): boolean {
+  return DOC_TYPES.some((row) => row.typeId === typeId);
+}
+
+/** Directory types GetFree does not list. Purchased layers still keep them. */
+export function freeTypeIdsNotRequested(directory: Directory): number[] {
+  return directory.types
+    .filter((type) => type.categories.length > 0 && !isListedFreeType(type.typeId))
+    .map((type) => type.typeId);
+}
+
 /** Free cells only. Purchased layers keep the directory types as they were read. */
 export function planFreeCells(directory: Directory): Parsed<{ cells: FreeCell[] }> {
   const byId = new Map(directory.types.map((type) => [type.typeId, type]));
@@ -388,9 +399,8 @@ export function planFreeCells(directory: Directory): Parsed<{ cells: FreeCell[] 
   );
   const cells: FreeCell[] = [];
   for (const type of types) {
-    const doc = DOC_TYPES.some((row) => row.typeId === type.typeId);
+    if (!isListedFreeType(type.typeId)) continue;
     const categoryIds = categoryIdsFor(type);
-    if (!doc && categoryIds.length === 0) continue;
     if (isKduType(type)) {
       if (!hasRussia) continue;
       for (const categoryId of categoryIds) {

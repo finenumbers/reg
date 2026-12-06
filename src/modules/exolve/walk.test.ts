@@ -482,6 +482,31 @@ describe("Exolve walk", () => {
     expect(run.freeCalls.map((call) => call.offset)).toEqual([0, 10, 20]);
   });
 
+  it("does not call GetFree for a type the handbook does not list", async () => {
+    const lines: string[] = [];
+    const run = harness({
+      purchased: () => ({ total: 0, rows: [] }),
+      directory: {
+        types: [
+          { typeId: 1104, typeName: "DEF", categories: [{ categoryId: 10000 }] },
+          { typeId: 1107, typeName: "CEN", categories: [{ categoryId: 10003 }] },
+        ],
+        regions: [{ regionId: 10084, parentRegionId: null }],
+      },
+      free: () => [],
+    });
+    run.deps.log = async (line) => {
+      lines.push(line);
+    };
+    const result = await runExolveFreeWalk(run.deps);
+    expect(result).toEqual({ ok: true, inserted: 0 });
+    expect(run.freeCalls.some((call) => call.typeId === 1107)).toBe(false);
+    expect(run.freeCalls.some((call) => call.typeId === 1104)).toBe(true);
+    expect(lines.filter((line) => line === "free type=1107 skipped")).toEqual([
+      "free type=1107 skipped",
+    ]);
+  });
+
   it("does not publish when the directory has no free cells", async () => {
     const run = harness({
       purchased: () => ({ total: 0, rows: [] }),

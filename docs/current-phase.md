@@ -1,7 +1,13 @@
-# Current Phase — production (v1.350.0)
+# Current Phase — production (v1.351.0)
 
 **Status:** in production. Modules beyond Phase 7: phones, groups, cost estimate, RTU management, free numbers, purchased numbers, numbering sync, numbering load, numbering resource, CDR/FTP, geoip/pstn, geography/operators, VoIPmonitor CDR links, month traffic XLSX export, CDR month switcher, CDR month storage/purge, CDR statistics, client traffic detail, tariffs, number masks, marking and MAV, dial exceptions, Eltex SMG CDR, Eltex SMG syslog, Parking RADIUS journal, live transit calls, OPRS calls, cloud PBX domains and numbers, Zabbix graphs, outbound mail.
-**Date:** 2026-12-03
+**Date:** 2026-12-07
+
+## v1.351.0 — Exolve free load skips unlisted types
+
+This release does not migrate and does not rewrite catalog rows, the CDR journal, or settings on startup. Do not stop `smg-syslog`. Keep a single `app` replica. Stop the old app before the new one starts, then start one new app. Do not deploy while a numbering chain or a manual load is running. Refresh the browser. Nothing is written to the switch. RTU activation is unchanged.
+
+A free MTS Exolve load calls GetFree only for DEF, ABC, and KDU. A directory category for any other type stays available for a purchased layered re-read and is not requested. The free stage log names that type id once. An HTTP 5xx on DEF, ABC, or KDU still leaves the free catalog unchanged.
 
 ## v1.350.0 — Faster catalog mask pass
 
