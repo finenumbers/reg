@@ -30,7 +30,9 @@ describe("MCN Telecom pages", () => {
         numbers: [
           {
             number: `+${DID}`,
-            default_tariff: { price_setup: 100, price_per_period: 10 },
+            price: 5999,
+            price2: 249,
+            default_tariff: { price_setup: 1, price_per_period: 2 },
           },
           { number: "89991234567" },
         ],
@@ -41,8 +43,8 @@ describe("MCN Telecom pages", () => {
     if (!page.ok) return;
     expect(page.rows[0]).toEqual({
       e164: DID,
-      incomingPurchase: "100",
-      incomingPeriod: "10",
+      incomingPurchase: "5999",
+      incomingPeriod: "249",
     });
     expect(page.rows[1]?.e164).toBe("89991234567");
     expect(page.rows[1]?.incomingPurchase).toBe("");

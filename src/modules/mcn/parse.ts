@@ -77,8 +77,8 @@ function readDid(value: unknown): string | null {
 function pricesOf(value: unknown): { incomingPurchase: string; incomingPeriod: string } {
   if (!isRecord(value)) return { incomingPurchase: "", incomingPeriod: "" };
   return {
-    incomingPurchase: moneyText(value.price_setup),
-    incomingPeriod: moneyText(value.price_per_period),
+    incomingPurchase: moneyText(value.price),
+    incomingPeriod: moneyText(value.price2),
   };
 }
 
@@ -152,7 +152,7 @@ export function parseFreePage(
     if (!e164) return fail(NUMBER_UNREAD);
     if (seen.has(e164)) return fail(DUPLICATE_NUMBER);
     seen.add(e164);
-    const prices = pricesOf(item.default_tariff);
+    const prices = pricesOf(item);
     rows.push({ e164, ...prices });
   }
   return { ok: true, rows, total };

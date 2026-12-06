@@ -1,7 +1,11 @@
-# Current Phase — production (v1.352.0)
+# Current Phase — production (v1.353.0)
 
 **Status:** in production. Modules beyond Phase 7: phones, groups, cost estimate, RTU management, free numbers, purchased numbers, numbering sync, numbering load, numbering resource, CDR/FTP, geoip/pstn, geography/operators, VoIPmonitor CDR links, month traffic XLSX export, CDR month switcher, CDR month storage/purge, CDR statistics, client traffic detail, tariffs, number masks, marking and MAV, dial exceptions, Eltex SMG CDR, Eltex SMG syslog, Parking RADIUS journal, live transit calls, OPRS calls, cloud PBX domains and numbers, Zabbix graphs, outbound mail.
 **Date:** 2026-12-07
+
+## v1.353.0 — MCN free prices from the number
+
+This release does not add a migration and does not rewrite catalog rows or the CDR journal on startup. Do not stop `smg-syslog`. Keep a single `app` replica. Stop the old app before the new one starts, then start one new app. Do not deploy while a numbering chain or a manual load is running. If v1.352.0 has not been applied, its migration still runs on this deploy: take a database backup first, let the migrator exit 0, and do not start the new app if migrate stops. Refresh the browser. A free MCN Telecom load stores `price` as «Покупка» and `price2` as «Абонплата». The nested tariff is not stored. Purchased MCN money stays empty. The new prices appear on the next free load. Nothing is written to the switch. RTU activation is unchanged.
 
 ## v1.352.0 — Voximplant numbering source removed
 

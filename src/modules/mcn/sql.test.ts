@@ -120,10 +120,14 @@ describe("MCN Telecom catalog SQL", () => {
       "flashcall",
       "/checkout",
       "/cart",
-      "price2",
       "origin_price",
     ]) {
       expect(text).not.toContain(name);
     }
+    const urls = readFileSync(path.join(process.cwd(), "src/modules/mcn/url.ts"), "utf8");
+    expect(urls).not.toContain("price2");
+    const parse = readFileSync(path.join(process.cwd(), "src/modules/mcn/parse.ts"), "utf8");
+    expect(parse).toContain("value.price2");
+    expect(parse).not.toContain("price_setup");
   });
 });
