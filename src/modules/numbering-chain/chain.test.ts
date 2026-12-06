@@ -84,7 +84,7 @@ describe("numbering chain text", () => {
   it("puts the remainder on the matching card and names the tail", () => {
     const view = buildChainView({
       running: true,
-      index: 11,
+      index: 9,
       mode: "masks",
       progress: { provider: "MCN Telecom", kind: "free", done: 1000, total: 235150 },
     });
@@ -105,7 +105,7 @@ describe("numbering chain text", () => {
     expect(view.banner).toBe("Маски, свободные: осталось 775 из 30272.");
     expect(view.cards).toEqual({});
     expect(view.queue).toBe(
-      "Маски, свободные. Дальше: SipOut, купленные, SipOut, свободные, Runexis, купленные, Runexis, свободные, UIS, купленные, UIS, свободные, Aurora Telecom, свободные, MTS Exolve, купленные, MTS Exolve, свободные, Voximplant, купленные, Voximplant, свободные, MCN Telecom, купленные, MCN Telecom, свободные, Finenumbers.",
+      "Маски, свободные. Дальше: SipOut, купленные, SipOut, свободные, Runexis, купленные, Runexis, свободные, UIS, купленные, UIS, свободные, Aurora Telecom, свободные, MTS Exolve, купленные, MTS Exolve, свободные, MCN Telecom, купленные, MCN Telecom, свободные, Finenumbers.",
     );
   });
 
@@ -119,7 +119,7 @@ describe("numbering chain text", () => {
     expect(view.banner).toBe("Тариф, свободные: осталось 3000 из 4000.");
     expect(view.cards).toEqual({});
     expect(view.queue).toBe(
-      "Тариф. Дальше: SipOut, купленные, SipOut, свободные, Runexis, купленные, Runexis, свободные, UIS, купленные, UIS, свободные, Aurora Telecom, свободные, MTS Exolve, купленные, MTS Exolve, свободные, Voximplant, купленные, Voximplant, свободные, MCN Telecom, купленные, MCN Telecom, свободные, Finenumbers.",
+      "Тариф. Дальше: SipOut, купленные, SipOut, свободные, Runexis, купленные, Runexis, свободные, UIS, купленные, UIS, свободные, Aurora Telecom, свободные, MTS Exolve, купленные, MTS Exolve, свободные, MCN Telecom, купленные, MCN Telecom, свободные, Finenumbers.",
     );
   });
 
@@ -133,7 +133,7 @@ describe("numbering chain text", () => {
     expect(view.banner).toBe("Клиенты, купленные: осталось 30 из 40.");
     expect(view.cards).toEqual({});
     expect(view.queue).toBe(
-      "Клиенты, купленные. Дальше: SipOut, свободные, Runexis, купленные, Runexis, свободные, UIS, купленные, UIS, свободные, Aurora Telecom, свободные, MTS Exolve, купленные, MTS Exolve, свободные, Voximplant, купленные, Voximplant, свободные, MCN Telecom, купленные, MCN Telecom, свободные, Finenumbers.",
+      "Клиенты, купленные. Дальше: SipOut, свободные, Runexis, купленные, Runexis, свободные, UIS, купленные, UIS, свободные, Aurora Telecom, свободные, MTS Exolve, купленные, MTS Exolve, свободные, MCN Telecom, купленные, MCN Telecom, свободные, Finenumbers.",
     );
   });
 
@@ -152,7 +152,7 @@ describe("numbering chain text", () => {
       progress: null,
     });
     expect(reading.queue).toBe(
-      "Цепочка: SipOut, свободные. Дальше: Runexis, купленные, Runexis, свободные, UIS, купленные, UIS, свободные, Aurora Telecom, свободные, MTS Exolve, купленные, MTS Exolve, свободные, Voximplant, купленные, Voximplant, свободные, MCN Telecom, купленные, MCN Telecom, свободные, Finenumbers.",
+      "Цепочка: SipOut, свободные. Дальше: Runexis, купленные, Runexis, свободные, UIS, купленные, UIS, свободные, Aurora Telecom, свободные, MTS Exolve, купленные, MTS Exolve, свободные, MCN Telecom, купленные, MCN Telecom, свободные, Finenumbers.",
     );
   });
 });

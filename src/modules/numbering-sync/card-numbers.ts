@@ -15,7 +15,6 @@ export type ProviderKey =
   | "uis"
   | "aurora"
   | "exolve"
-  | "voximplant"
   | "mcn"
   | "finenumbers";
 
@@ -37,7 +36,6 @@ const PROVIDER_KEYS: readonly ProviderKey[] = [
   "uis",
   "aurora",
   "exolve",
-  "voximplant",
   "mcn",
   "finenumbers",
 ];

@@ -44,12 +44,6 @@ const COLUMNS: readonly {
     parsed: "aurora_parsed",
   },
   { key: "exolve", epoch: "exolve_epoch", done: "exolve_done", parsed: "exolve_parsed" },
-  {
-    key: "voximplant",
-    epoch: "voximplant_epoch",
-    done: "voximplant_done",
-    parsed: "voximplant_parsed",
-  },
   { key: "mcn", epoch: "mcn_epoch", done: "mcn_done", parsed: "mcn_parsed" },
   {
     key: "finenumbers",
@@ -69,7 +63,6 @@ async function readParsedSnapshot(): Promise<ParsedSnapshot> {
       uis_epoch, uis_done, uis_parsed,
       aurora_epoch, aurora_done, aurora_parsed,
       exolve_epoch, exolve_done, exolve_parsed,
-      voximplant_epoch, voximplant_done, voximplant_parsed,
       mcn_epoch, mcn_done, mcn_parsed,
       finenumbers_epoch, finenumbers_done, finenumbers_parsed,
       cursor_phase, cursor_after, cursor_epoch, cursor_provider, parsed_pass

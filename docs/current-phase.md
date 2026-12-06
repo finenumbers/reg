@@ -1,7 +1,11 @@
-# Current Phase — production (v1.351.0)
+# Current Phase — production (v1.352.0)
 
 **Status:** in production. Modules beyond Phase 7: phones, groups, cost estimate, RTU management, free numbers, purchased numbers, numbering sync, numbering load, numbering resource, CDR/FTP, geoip/pstn, geography/operators, VoIPmonitor CDR links, month traffic XLSX export, CDR month switcher, CDR month storage/purge, CDR statistics, client traffic detail, tariffs, number masks, marking and MAV, dial exceptions, Eltex SMG CDR, Eltex SMG syslog, Parking RADIUS journal, live transit calls, OPRS calls, cloud PBX domains and numbers, Zabbix graphs, outbound mail.
 **Date:** 2026-12-07
+
+## v1.352.0 — Voximplant numbering source removed
+
+The migration `20261207010000_drop_voximplant_source` deletes Voximplant rows from `free_numbers`, `purchased_numbers`, `numbering_free_pstn_excluded`, and `numbering_load_snapshot`. It drops `voximplant_sync_state`, `voximplant_sync_stage`, the Voximplant epoch columns, and `voximplantCredentialsCiphertext`. It does not read `cdr_records` and does not rewrite other providers. The migration is label-free. `lock_timeout` is 15 seconds. `statement_timeout` is 600 seconds. Take a database backup before migrate. Do not stop `smg-syslog`. Keep a single `app` replica. Stop the old app before migrate. Do not deploy while a numbering chain, a manual load, or a decorate walk is running. Let the migrator exit 0, then start one new app. If migrate stops, the catalog is unchanged; do not start the new app. A failed migration must be marked rolled back before the next attempt. Rolling back the image alone is not enough: the previous image reads the dropped columns. Restore the backup and the previous image together. After migrate, run `VACUUM (ANALYZE)` on `free_numbers`, `purchased_numbers`, and `numbering_free_pstn_excluded`. Do not run `VACUUM FULL`. Refresh the browser. «Синхронизация» and «Загрузка нумерации» no longer show Voximplant. «Загрузить все» goes from MTS Exolve to MCN Telecom, then Finenumbers. «Управление РТУ» rebuilds once because the purchased stamp lost the Voximplant epoch. Nothing is written to the switch. RTU activation is unchanged.
 
 ## v1.351.0 — Exolve free load skips unlisted types
 

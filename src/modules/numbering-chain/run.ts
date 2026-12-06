@@ -47,12 +47,6 @@ import {
 import { isRunexisActive } from "@/modules/runexis/lease";
 import { cancelUisSync, startUisFree, startUisPurchased } from "@/modules/uis/service";
 import { isUisActive } from "@/modules/uis/lease";
-import {
-  cancelVoximplantSync,
-  startVoximplantFree,
-  startVoximplantPurchased,
-} from "@/modules/voximplant/service";
-import { isVoximplantActive } from "@/modules/voximplant/lease";
 
 const RETRY_MS = 2_000;
 const ALREADY = "Цепочка уже идёт.";
@@ -133,20 +127,6 @@ const STEPS: StepRun[] = [
     cancel: () => cancelExolveSync(),
   },
   {
-    id: "voximplant",
-    side: "purchased",
-    active: isVoximplantActive,
-    start: (actor) => startVoximplantPurchased(actor, { fromChain: true }),
-    cancel: () => cancelVoximplantSync(),
-  },
-  {
-    id: "voximplant",
-    side: "free",
-    active: isVoximplantActive,
-    start: (actor) => startVoximplantFree(actor, { fromChain: true }),
-    cancel: () => cancelVoximplantSync(),
-  },
-  {
     id: "mcn",
     side: "purchased",
     active: isMcnActive,
@@ -206,8 +186,6 @@ function stampQuery(id: ChainSourceId): Prisma.Sql {
       return Prisma.sql`SELECT last_finished_at AS at, last_error AS error FROM aurora_sync_state WHERE id = 1`;
     case "exolve":
       return Prisma.sql`SELECT last_finished_at AS at, last_error AS error FROM exolve_sync_state WHERE id = 1`;
-    case "voximplant":
-      return Prisma.sql`SELECT last_finished_at AS at, last_error AS error FROM voximplant_sync_state WHERE id = 1`;
     case "mcn":
       return Prisma.sql`SELECT last_finished_at AS at, last_error AS error FROM mcn_sync_state WHERE id = 1`;
     case "finenumbers":

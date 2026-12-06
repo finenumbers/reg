@@ -62,7 +62,6 @@ const DEBT_IDLE_SQL = `
     AND uis_epoch = uis_done
     AND aurora_epoch = aurora_done
     AND exolve_epoch = exolve_done
-    AND voximplant_epoch = voximplant_done
     AND mcn_epoch = mcn_done
     AND finenumbers_epoch = finenumbers_done
     AND pstn_range_epoch = pstn_range_done

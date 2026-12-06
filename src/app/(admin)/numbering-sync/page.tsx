@@ -12,8 +12,6 @@ import { getAuroraSyncView } from "@/modules/aurora/service";
 import { AuroraSyncForm } from "@/modules/aurora/ui/aurora-sync-form";
 import { getExolveSyncView } from "@/modules/exolve/service";
 import { ExolveSyncForm } from "@/modules/exolve/ui/exolve-sync-form";
-import { getVoximplantSyncView } from "@/modules/voximplant/service";
-import { VoximplantSyncForm } from "@/modules/voximplant/ui/voximplant-sync-form";
 import { getFinenumbersSyncView } from "@/modules/finenumbers/service";
 import { FinenumbersSyncForm } from "@/modules/finenumbers/ui/finenumbers-sync-form";
 import { getMcnSyncView } from "@/modules/mcn/service";
@@ -23,18 +21,16 @@ export const dynamic = "force-dynamic";
 
 export default async function NumberingSyncPage() {
   await requirePagePermission("settings:write");
-  const [initial, runexis, uis, aurora, exolve, voximplant, mcn, finenumbers, screen] =
-    await Promise.all([
-      getNumberingSyncView(),
-      getRunexisSyncView(),
-      getUisSyncView(),
-      getAuroraSyncView(),
-      getExolveSyncView(),
-      getVoximplantSyncView(),
-      getMcnSyncView(),
-      getFinenumbersSyncView(),
-      readSyncScreen(),
-    ]);
+  const [initial, runexis, uis, aurora, exolve, mcn, finenumbers, screen] = await Promise.all([
+    getNumberingSyncView(),
+    getRunexisSyncView(),
+    getUisSyncView(),
+    getAuroraSyncView(),
+    getExolveSyncView(),
+    getMcnSyncView(),
+    getFinenumbersSyncView(),
+    readSyncScreen(),
+  ]);
   return (
     <ChainProvider initial={screen}>
       <div className="h-full space-y-6 overflow-y-auto">
@@ -57,8 +53,6 @@ export default async function NumberingSyncPage() {
         <AuroraSyncForm initial={aurora} />
         <hr className="border-border" />
         <ExolveSyncForm initial={exolve} />
-        <hr className="border-border" />
-        <VoximplantSyncForm initial={voximplant} />
         <hr className="border-border" />
         <McnSyncForm initial={mcn} />
         <hr className="border-border" />

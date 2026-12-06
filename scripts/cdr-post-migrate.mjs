@@ -71,6 +71,8 @@ export const LABEL_FREE_MIGRATIONS = new Set([
   "20261119110000_decorate_side_scope",
   "20261121030000_smtp_outbound",
   "20261121050000_numbering_summary",
+  "20261122110000_free_pstn_excluded",
+  "20261207010000_drop_voximplant_source",
 ]);
 
 /**

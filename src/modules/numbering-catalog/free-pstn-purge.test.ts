@@ -28,7 +28,6 @@ describe("free PSTN purge", () => {
       "src/modules/runexis/publish.ts",
       "src/modules/uis/publish.ts",
       "src/modules/exolve/publish.ts",
-      "src/modules/voximplant/publish.ts",
       "src/modules/mcn/publish.ts",
       "src/modules/aurora/publish.ts",
       "src/modules/finenumbers/publish.ts",

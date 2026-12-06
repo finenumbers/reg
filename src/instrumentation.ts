@@ -157,18 +157,6 @@ export async function register() {
 
     try {
       const { armNumberingSyncStop } = await import("@/modules/numbering-sync/lease");
-      const { reclaimVoximplantLease } = await import("@/modules/voximplant/reclaim");
-      armNumberingSyncStop();
-      await reclaimVoximplantLease();
-      logger.info("voximplant.sync.reclaim");
-    } catch (error) {
-      logger.error("voximplant.sync.reclaim.failed", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-
-    try {
-      const { armNumberingSyncStop } = await import("@/modules/numbering-sync/lease");
       const { reclaimMcnLease } = await import("@/modules/mcn/reclaim");
       armNumberingSyncStop();
       await reclaimMcnLease();

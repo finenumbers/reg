@@ -1043,7 +1043,6 @@ const PURCHASED_EPOCH_STAMP = Prisma.sql`
       uis_epoch::text || '|' ||
       aurora_epoch::text || '|' ||
       exolve_epoch::text || '|' ||
-      voximplant_epoch::text || '|' ||
       mcn_epoch::text || '|' ||
       finenumbers_epoch::text
     FROM numbering_catalog_state

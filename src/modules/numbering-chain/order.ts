@@ -4,7 +4,6 @@ export const CHAIN_SOURCES = [
   { id: "uis", label: "UIS", provider: "UIS" },
   { id: "aurora", label: "Aurora Telecom", provider: "Aurora Telecom" },
   { id: "exolve", label: "MTS Exolve", provider: "MTS Exolve" },
-  { id: "voximplant", label: "Voximplant", provider: "Voximplant" },
   { id: "mcn", label: "MCN Telecom", provider: "MCN Telecom" },
   { id: "finenumbers", label: "Finenumbers", provider: "Finenumbers" },
 ] as const;
@@ -27,8 +26,6 @@ export const CHAIN_STEPS: readonly {
   { id: "aurora", side: "free", label: "Aurora Telecom, свободные" },
   { id: "exolve", side: "purchased", label: "MTS Exolve, купленные" },
   { id: "exolve", side: "free", label: "MTS Exolve, свободные" },
-  { id: "voximplant", side: "purchased", label: "Voximplant, купленные" },
-  { id: "voximplant", side: "free", label: "Voximplant, свободные" },
   { id: "mcn", side: "purchased", label: "MCN Telecom, купленные" },
   { id: "mcn", side: "free", label: "MCN Telecom, свободные" },
   { id: "finenumbers", side: "both", label: "Finenumbers" },

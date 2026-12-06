@@ -13,7 +13,6 @@ export {
   RESPLIT_RUNEXIS_LOCK_SQL,
   RESPLIT_SIPOUT_LOCK_SQL,
   RESPLIT_UIS_LOCK_SQL,
-  RESPLIT_VOXIMPLANT_LOCK_SQL,
 } from "@/modules/numbering-sync/locks";
 
 /** The tariff snapshot already incremented the resplit epoch. */

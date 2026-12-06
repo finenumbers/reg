@@ -59,7 +59,6 @@ const STAGE_TABLES = new Set([
   "uis_sync_stage",
   "aurora_sync_stage",
   "exolve_sync_stage",
-  "voximplant_sync_stage",
   "mcn_sync_stage",
   "finenumbers_sync_stage",
 ]);
@@ -70,7 +69,6 @@ const PROVIDERS = [
   "UIS",
   "Aurora Telecom",
   "MTS Exolve",
-  "Voximplant",
   "MCN Telecom",
   "Finenumbers",
 ] as const;
@@ -82,7 +80,6 @@ export type CatalogEpochPrefix =
   | "uis"
   | "aurora"
   | "exolve"
-  | "voximplant"
   | "mcn"
   | "finenumbers";
 export type CatalogSideScope = "free" | "purchased" | "both";
@@ -121,8 +118,6 @@ type EpochRow = {
   aurora_done: number;
   exolve_epoch: number;
   exolve_done: number;
-  voximplant_epoch: number;
-  voximplant_done: number;
   mcn_epoch: number;
   mcn_done: number;
   finenumbers_epoch: number;
@@ -142,7 +137,6 @@ function isProvider(value: string): value is CatalogProvider {
     value === "UIS" ||
     value === "Aurora Telecom" ||
     value === "MTS Exolve" ||
-    value === "Voximplant" ||
     value === "MCN Telecom" ||
     value === "Finenumbers"
   );
@@ -161,8 +155,6 @@ export function providerLiteral(provider: string): Prisma.Sql {
       return Prisma.sql`'Aurora Telecom'`;
     case "MTS Exolve":
       return Prisma.sql`'MTS Exolve'`;
-    case "Voximplant":
-      return Prisma.sql`'Voximplant'`;
     case "MCN Telecom":
       return Prisma.sql`'MCN Telecom'`;
     case "Finenumbers":
@@ -188,12 +180,6 @@ function epochNames(provider: CatalogProvider): {
       return { epoch: "aurora_epoch", done: "aurora_done", scope: "aurora_scope" };
     case "MTS Exolve":
       return { epoch: "exolve_epoch", done: "exolve_done", scope: "exolve_scope" };
-    case "Voximplant":
-      return {
-        epoch: "voximplant_epoch",
-        done: "voximplant_done",
-        scope: "voximplant_scope",
-      };
     case "MCN Telecom":
       return { epoch: "mcn_epoch", done: "mcn_done", scope: "mcn_scope" };
     case "Finenumbers":
@@ -211,7 +197,6 @@ const PARSED_COLUMN: Record<CatalogProvider, string> = {
   UIS: "uis_parsed",
   "Aurora Telecom": "aurora_parsed",
   "MTS Exolve": "exolve_parsed",
-  Voximplant: "voximplant_parsed",
   "MCN Telecom": "mcn_parsed",
   Finenumbers: "finenumbers_parsed",
 };
@@ -222,7 +207,6 @@ const CLEAR_PARSED_SQL = Prisma.sql`
   uis_parsed = 0,
   aurora_parsed = 0,
   exolve_parsed = 0,
-  voximplant_parsed = 0,
   mcn_parsed = 0,
   finenumbers_parsed = 0,
   parsed_pass = ''
@@ -325,8 +309,6 @@ function pair(row: EpochRow, provider: CatalogProvider): { epoch: number; done: 
       return { epoch: row.aurora_epoch, done: row.aurora_done };
     case "MTS Exolve":
       return { epoch: row.exolve_epoch, done: row.exolve_done };
-    case "Voximplant":
-      return { epoch: row.voximplant_epoch, done: row.voximplant_done };
     case "MCN Telecom":
       return { epoch: row.mcn_epoch, done: row.mcn_done };
     case "Finenumbers":
@@ -659,7 +641,6 @@ type Debt = EpochRow & {
   uis_scope: string;
   aurora_scope: string;
   exolve_scope: string;
-  voximplant_scope: string;
   mcn_scope: string;
   finenumbers_scope: string;
 };
@@ -687,11 +668,10 @@ const DEBT_SQL = Prisma.sql`
     uis_epoch, uis_done,
     aurora_epoch, aurora_done,
     exolve_epoch, exolve_done,
-    voximplant_epoch, voximplant_done,
     mcn_epoch, mcn_done,
     finenumbers_epoch, finenumbers_done,
     sipout_scope, runexis_scope, uis_scope, aurora_scope,
-    exolve_scope, voximplant_scope, mcn_scope, finenumbers_scope,
+    exolve_scope, mcn_scope, finenumbers_scope,
     pstn_range_epoch, pstn_range_done,
     decorate_generation,
     resplit_epoch, resplit_done,
@@ -714,8 +694,6 @@ function readDebtRow(row: Record<string, unknown>): Debt {
     aurora_done: asCount(row.aurora_done),
     exolve_epoch: asCount(row.exolve_epoch),
     exolve_done: asCount(row.exolve_done),
-    voximplant_epoch: asCount(row.voximplant_epoch),
-    voximplant_done: asCount(row.voximplant_done),
     mcn_epoch: asCount(row.mcn_epoch),
     mcn_done: asCount(row.mcn_done),
     finenumbers_epoch: asCount(row.finenumbers_epoch),
@@ -739,7 +717,6 @@ function readDebtRow(row: Record<string, unknown>): Debt {
     uis_scope: scopeText(row.uis_scope),
     aurora_scope: scopeText(row.aurora_scope),
     exolve_scope: scopeText(row.exolve_scope),
-    voximplant_scope: scopeText(row.voximplant_scope),
     mcn_scope: scopeText(row.mcn_scope),
     finenumbers_scope: scopeText(row.finenumbers_scope),
   };
@@ -761,8 +738,6 @@ function providerScope(debt: Debt, provider: CatalogProvider): string {
       return debt.aurora_scope;
     case "MTS Exolve":
       return debt.exolve_scope;
-    case "Voximplant":
-      return debt.voximplant_scope;
     case "MCN Telecom":
       return debt.mcn_scope;
     case "Finenumbers":

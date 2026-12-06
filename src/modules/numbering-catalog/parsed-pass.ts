@@ -40,13 +40,6 @@ const SOURCES = [
     done: "exolve_done",
   },
   {
-    name: "Voximplant",
-    key: "voximplant",
-    parsed: "voximplant_parsed",
-    epoch: "voximplant_epoch",
-    done: "voximplant_done",
-  },
-  {
     name: "MCN Telecom",
     key: "mcn",
     parsed: "mcn_parsed",
@@ -136,8 +129,6 @@ function providerValue(provider: string): Prisma.Sql | null {
       return Prisma.sql`'Aurora Telecom'`;
     case "MTS Exolve":
       return Prisma.sql`'MTS Exolve'`;
-    case "Voximplant":
-      return Prisma.sql`'Voximplant'`;
     case "MCN Telecom":
       return Prisma.sql`'MCN Telecom'`;
     case "Finenumbers":

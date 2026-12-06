@@ -73,11 +73,7 @@ describe("catalog decorate", () => {
   it("fills the draft with the tariff only and copies empty mask cells", () => {
     const split = flattenSql(fillStageSplitSql("uis_sync_stage", "run", 2000));
     const auroraSplit = flattenSql(fillStageSplitSql("aurora_sync_stage", "run", 2000));
-    const voximplantSplit = flattenSql(
-      fillStageSplitSql("voximplant_sync_stage", "run", 2000),
-    );
     const mcnSplit = flattenSql(fillStageSplitSql("mcn_sync_stage", "run", 2000));
-    expect(voximplantSplit).toContain("voximplant_sync_stage");
     expect(mcnSplit).toContain("mcn_sync_stage");
     expect(auroraSplit).toContain("cdr_tariff_geo");
     expect(auroraSplit).toContain("aurora_sync_stage");
@@ -140,7 +136,6 @@ describe("catalog decorate", () => {
     expect(flattenSql(providerLiteral("Runexis"))).toBe("'Runexis'");
     expect(flattenSql(providerLiteral("Aurora Telecom"))).toBe("'Aurora Telecom'");
     expect(flattenSql(providerLiteral("MTS Exolve"))).toBe("'MTS Exolve'");
-    expect(flattenSql(providerLiteral("Voximplant"))).toBe("'Voximplant'");
     expect(flattenSql(providerLiteral("MCN Telecom"))).toBe("'MCN Telecom'");
     expect(flattenSql(providerLiteral("Finenumbers"))).toBe("'Finenumbers'");
     expect(() => providerLiteral("mcn")).toThrow(/источник/);
@@ -173,9 +168,6 @@ describe("catalog decorate", () => {
     const exolveDone = flattenSql(markDecorateDoneSql("MTS Exolve", 3));
     expect(exolveDone).toContain("exolve_done");
     expect(exolveDone).toContain("exolve_epoch");
-    const voximplantDone = flattenSql(markDecorateDoneSql("Voximplant", 5));
-    expect(voximplantDone).toContain("voximplant_done");
-    expect(voximplantDone).toContain("voximplant_epoch");
     const mcnDone = flattenSql(markDecorateDoneSql("MCN Telecom", 6));
     expect(mcnDone).toContain("mcn_done");
     expect(mcnDone).toContain("mcn_epoch");
@@ -220,11 +212,6 @@ describe("catalog decorate", () => {
         "src/modules/exolve/publish.ts",
         'catalogEpochSql("exolve", "purchased")',
         catalogEpochSql("exolve", "purchased"),
-      ],
-      [
-        "src/modules/voximplant/publish.ts",
-        'catalogEpochSql("voximplant", "purchased")',
-        catalogEpochSql("voximplant", "purchased"),
       ],
       [
         "src/modules/mcn/publish.ts",
@@ -422,8 +409,6 @@ describe("catalog decorate", () => {
       aurora_done: 1,
       exolve_epoch: 1,
       exolve_done: 1,
-      voximplant_epoch: 1,
-      voximplant_done: 1,
       mcn_epoch: 1,
       mcn_done: 1,
       finenumbers_epoch: 1,

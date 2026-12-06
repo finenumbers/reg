@@ -33,7 +33,6 @@ function snapshot(patch: Partial<ParsedSnapshot> = {}): ParsedSnapshot {
     uis: { epoch: 1, done: 1, parsed: 0 },
     aurora: { epoch: 1, done: 1, parsed: 0 },
     exolve: { epoch: 1, done: 1, parsed: 0 },
-    voximplant: { epoch: 1, done: 1, parsed: 0 },
     mcn: { epoch: 1, done: 1, parsed: 0 },
     finenumbers: { epoch: 1, done: 1, parsed: 0 },
   };
@@ -182,7 +181,6 @@ describe("sync card numbers", () => {
       "src/modules/uis/service.ts",
       "src/modules/aurora/service.ts",
       "src/modules/exolve/service.ts",
-      "src/modules/voximplant/service.ts",
       "src/modules/mcn/service.ts",
     ];
     const publishes = [
@@ -191,7 +189,6 @@ describe("sync card numbers", () => {
       "src/modules/uis/publish.ts",
       "src/modules/aurora/publish.ts",
       "src/modules/exolve/publish.ts",
-      "src/modules/voximplant/publish.ts",
       "src/modules/mcn/publish.ts",
     ];
     for (const file of services) {
@@ -212,7 +209,6 @@ describe("sync card numbers", () => {
       ["src/modules/runexis/publish.ts", "replaceRunexisPurchased", "replaceRunexisFree"],
       ["src/modules/uis/publish.ts", "replaceUisPurchased", "replaceUisFree"],
       ["src/modules/exolve/publish.ts", "replaceExolvePurchased", "replaceExolveFree"],
-      ["src/modules/voximplant/publish.ts", "replaceVoximplantPurchased", "replaceVoximplantFree"],
       ["src/modules/mcn/publish.ts", "replaceMcnPurchased", "replaceMcnFree"],
     ] as const;
     for (const [file, purchased, free] of sides) {
@@ -232,7 +228,6 @@ describe("sync card numbers", () => {
       ["src/modules/uis/service.ts", "uis_sync_state.run_id"],
       ["src/modules/aurora/service.ts", "aurora_sync_state.run_id"],
       ["src/modules/exolve/service.ts", "exolve_sync_state.run_id"],
-      ["src/modules/voximplant/service.ts", "voximplant_sync_state.run_id"],
       ["src/modules/mcn/service.ts", "mcn_sync_state.run_id"],
     ] as const;
     for (const [file, column] of qualified) {
