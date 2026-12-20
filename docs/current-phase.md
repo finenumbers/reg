@@ -1,7 +1,11 @@
-# Current Phase — production (v1.353.0)
+# Current Phase — production (v1.354.0)
 
 **Status:** in production. Modules beyond Phase 7: phones, groups, cost estimate, RTU management, free numbers, purchased numbers, numbering sync, numbering load, numbering resource, CDR/FTP, geoip/pstn, geography/operators, VoIPmonitor CDR links, month traffic XLSX export, CDR month switcher, CDR month storage/purge, CDR statistics, client traffic detail, tariffs, number masks, marking and MAV, dial exceptions, Eltex SMG CDR, Eltex SMG syslog, Parking RADIUS journal, live transit calls, OPRS calls, cloud PBX domains and numbers, Zabbix graphs, outbound mail.
-**Date:** 2026-12-07
+**Date:** 2026-12-20
+
+## v1.354.0 — Settings shows saved logins and passwords
+
+This release does not migrate and does not rewrite catalog rows, the CDR journal, or settings on startup. Do not stop `smg-syslog`. Keep a single `app` replica. Stop the old app before the new one starts, then start one new app. Do not deploy while a numbering chain or a manual load is running. Refresh the browser. «Настройки» shows the saved login and password for API РТУ, VoIPmonitor, Zabbix, FTP, and mail. An empty password field still leaves the stored password. Private keys and API keys stay hidden. An API key cannot call these routes. Nothing is written to the switch. RTU activation is unchanged.
 
 ## v1.353.0 — MCN free prices from the number
 

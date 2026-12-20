@@ -7,6 +7,8 @@ import { ApiKeysPanel } from "./api-keys-panel";
 import { MailPanel } from "./mail-panel";
 import { SettingsForm } from "./settings-form";
 
+export const dynamic = "force-dynamic";
+
 export default async function SettingsPage() {
   await requirePagePermission("settings:write");
   const [settings, parkingKey, mail] = await Promise.all([
@@ -23,8 +25,9 @@ export default async function SettingsPage() {
         </h1>
         <p className="text-muted-foreground text-sm">
           SSH-профиль софтсвитча, учётная запись API РТУ только для чтения, ключ чтения
-          Parking, исходящая почта, параметры опроса и месяцы CDR. Ключи маскируются при
-          хранении и в UI — только замена. Почта только отправляет письма.
+          Parking, исходящая почта, параметры опроса и месяцы CDR. Сохранённые логины и
+          пароли видны на этом экране. Ключи маскируются при хранении и в UI — только
+          замена. Почта только отправляет письма.
         </p>
       </div>
       <SettingsForm initial={settings} parkingKey={parkingKey} />

@@ -8,7 +8,7 @@ import { requireSessionUserId } from "@/modules/auth/session";
 
 /**
  * PUT /api/settings/zabbix/key — replace the Zabbix password.
- * The ciphertext is not returned.
+ * The response includes the saved password. Ciphertext is not returned.
  */
 export async function PUT(request: Request) {
   const origin = assertSameOrigin(request);
@@ -41,7 +41,10 @@ export async function PUT(request: Request) {
     const parsed = zabbixPasswordReplaceSchema.parse(body);
     const ip = await getRequestIp();
     const settings = await replaceZabbixPassword(parsed, { userId, ip });
-    return NextResponse.json({ settings });
+    return NextResponse.json(
+      { settings },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error) {
     if (error instanceof ZodError) {
       return NextResponse.json(

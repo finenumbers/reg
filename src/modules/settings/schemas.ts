@@ -216,6 +216,8 @@ export type SettingsView = {
   displayTimezone: string;
   ftpEnabled: boolean;
   ftpUsername: string | null;
+  /** Saved FTP password for the Settings screen. Ciphertext is not returned. */
+  ftpPassword: string;
   hasFtpPassword: boolean;
   ftpListenPort: number;
   ftpPasvMinPort: number;
@@ -225,18 +227,22 @@ export type SettingsView = {
   voipmonitorEnabled: boolean;
   voipmonitorApiUrl: string | null;
   voipmonitorUser: string | null;
+  /** Saved VoIPmonitor password for the Settings screen. Ciphertext is not returned. */
+  voipmonitorPassword: string;
   hasVoipmonitorPassword: boolean;
   voipmonitorGuiUrl: string | null;
   rtuSoapBaseUrl: string | null;
   rtuSoapLogin: string | null;
-  /** Never expose the RTU password — only whether it is stored */
+  /** Saved RTU password for the Settings screen. Ciphertext is not returned. */
+  rtuSoapPassword: string;
   hasRtuSoapPassword: boolean;
   /** Public certificates. The PEM itself is not returned. */
   hasRtuSoapCa: boolean;
   rtuSoapCaCerts: { fingerprint256: string; subject: string }[];
   zabbixApiUrl: string | null;
   zabbixUser: string | null;
-  /** Never expose the Zabbix password — only whether it is stored */
+  /** Saved Zabbix password for the Settings screen. Ciphertext is not returned. */
+  zabbixPassword: string;
   hasZabbixPassword: boolean;
   zabbixGraph1Host: string | null;
   zabbixGraph1Name: string | null;

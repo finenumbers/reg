@@ -1,8 +1,9 @@
 /**
  * Settings + active SSH profile persistence (v1: single active profile).
  *
- * API responses are masked: never return private key ciphertext or plaintext.
- * Passphrase is import-time only and is never stored (approved security model).
+ * API responses never return private key ciphertext or plaintext, API keys, or
+ * password ciphertext. Saved logins and passwords are returned to the Settings
+ * screen. Passphrase is import-time only and is never stored.
  *
  * Polling flags are persisted here; the in-process scheduler reads them on each
  * tick and hot-reschedules after poll-related updates.
@@ -19,9 +20,11 @@ import {
   rescheduleAfterSettingsChange,
 } from "@/modules/jobs/scheduler";
 import {
+  deserializeEncryptedSecret,
   getSecretEncryptionService,
   serializeEncryptedSecret,
 } from "@/modules/ssh/secrets";
+import { openStoredPassword } from "@/modules/settings/stored-password";
 import {
   privateKeyImportService,
   type ImportedPrivateKey,
@@ -72,6 +75,10 @@ async function ensureAppSettings() {
   });
 }
 
+function decryptStoredSecret(serialized: string): string {
+  return getSecretEncryptionService().decrypt(deserializeEncryptedSecret(serialized));
+}
+
 function toSettingsView(
   settings: Awaited<ReturnType<typeof ensureAppSettings>>,
 ): SettingsView {
@@ -103,6 +110,10 @@ function toSettingsView(
     displayTimezone: resolveDisplayTimezone(settings.displayTimezone),
     ftpEnabled: settings.ftpEnabled,
     ftpUsername: settings.ftpUsername ?? null,
+    ftpPassword: openStoredPassword(
+      settings.ftpPasswordCiphertext,
+      decryptStoredSecret,
+    ),
     hasFtpPassword: Boolean(settings.ftpPasswordCiphertext),
     ftpListenPort: settings.ftpListenPort,
     ftpPasvMinPort: settings.ftpPasvMinPort,
@@ -112,14 +123,26 @@ function toSettingsView(
     voipmonitorEnabled: settings.voipmonitorEnabled,
     voipmonitorApiUrl: settings.voipmonitorApiUrl ?? null,
     voipmonitorUser: settings.voipmonitorUser ?? null,
+    voipmonitorPassword: openStoredPassword(
+      settings.voipmonitorPasswordCiphertext,
+      decryptStoredSecret,
+    ),
     hasVoipmonitorPassword: Boolean(settings.voipmonitorPasswordCiphertext),
     voipmonitorGuiUrl: settings.voipmonitorGuiUrl ?? null,
     rtuSoapBaseUrl: settings.rtuSoapBaseUrl ?? null,
     rtuSoapLogin: settings.rtuSoapLogin ?? null,
+    rtuSoapPassword: openStoredPassword(
+      settings.rtuSoapPasswordCiphertext,
+      decryptStoredSecret,
+    ),
     hasRtuSoapPassword: Boolean(settings.rtuSoapPasswordCiphertext),
     ...describeRtuCa(settings.rtuSoapCaPem),
     zabbixApiUrl: settings.zabbixApiUrl ?? null,
     zabbixUser: settings.zabbixUser ?? null,
+    zabbixPassword: openStoredPassword(
+      settings.zabbixPasswordCiphertext,
+      decryptStoredSecret,
+    ),
     hasZabbixPassword: Boolean(settings.zabbixPasswordCiphertext),
     zabbixGraph1Host: settings.zabbixGraph1Host ?? null,
     zabbixGraph1Name: settings.zabbixGraph1Name ?? null,
@@ -131,7 +154,8 @@ function toSettingsView(
 }
 
 /**
- * Masked settings view for UI/API. Never includes ciphertext or plaintext keys.
+ * Settings view for the admin screen. Includes saved logins and passwords.
+ * Never includes ciphertext, private keys, or API keys.
  */
 export async function getSettingsView(): Promise<SettingsView> {
   const settings = await ensureAppSettings();
@@ -619,7 +643,7 @@ export async function replacePstnApiKey(
 }
 
 /**
- * Replace FTP inbox password. Never returns plaintext.
+ * Replace FTP inbox password. The response includes the saved password.
  */
 export async function replaceFtpPassword(
   input: FtpPasswordReplaceInput,
@@ -653,7 +677,7 @@ export async function replaceFtpPassword(
 }
 
 /**
- * Replace VoIPmonitor API password. Never returns plaintext.
+ * Replace VoIPmonitor API password. The response includes the saved password.
  */
 export async function replaceVoipmonitorPassword(
   input: VoipmonitorPasswordReplaceInput,
@@ -689,7 +713,7 @@ export async function replaceVoipmonitorPassword(
 }
 
 /**
- * Replace the RTU SOAP password. Never returns plaintext.
+ * Replace the RTU SOAP password. The response includes the saved password.
  * This writes only the local settings row. It does not call the switch.
  */
 export async function replaceRtuSoapPassword(
@@ -723,7 +747,7 @@ export async function replaceRtuSoapPassword(
 }
 
 /**
- * Replace the Zabbix password. Never returns plaintext.
+ * Replace the Zabbix password. The response includes the saved password.
  * This writes only the local settings row. It does not call Zabbix.
  */
 export async function replaceZabbixPassword(

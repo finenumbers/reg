@@ -101,11 +101,11 @@ Do not hand-author conflicting auth table definitions. App RBAC (`roles` / `perm
 
 ## Settings / SSH APIs
 
-- `GET /api/settings` — masked settings (`settings:write`)
+- `GET /api/settings` — settings for the admin screen, including saved logins and passwords (`settings:write`, session only)
 - `PUT /api/settings` — SSH host/port/username + poll/artifact settings
 - `PUT /api/settings/ssh/key` — replace private key (`.ppk` / PEM/OpenSSH)
 - `POST /api/settings/ssh/test` — connection test (`ssh:test`)
-- `PUT /api/settings/rtu/key` — replace the RTU SOAP password (`settings:write`; ciphertext only)
+- `PUT /api/settings/rtu/key` — replace the RTU SOAP password (`settings:write`; session only)
 - `POST /api/settings/rtu/test` — one read of `getObjects` (`settings:write`; session only)
 - `GET|POST /api/settings/api-keys` — list / create machine keys (`settings:write`; secret shown once on create)
 - `DELETE /api/settings/api-keys/[id]` — revoke key

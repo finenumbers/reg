@@ -18,6 +18,7 @@ import {
   type MailSaveInput,
 } from "@/modules/mail/plan";
 import type { MailView } from "@/modules/mail/fields";
+import { openStoredPassword } from "@/modules/settings/stored-password";
 
 const mailSelect = {
   smtpHost: true,
@@ -58,7 +59,12 @@ export async function readMailRow(): Promise<MailRow | null> {
 }
 
 export async function getMailView(): Promise<MailView> {
-  return mailView(await readMailRow());
+  const row = await readMailRow();
+  const view = mailView(row);
+  return {
+    ...view,
+    password: openStoredPassword(row?.passwordCiphertext, decryptMailPassword),
+  };
 }
 
 export async function saveMailSettings(

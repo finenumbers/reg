@@ -79,6 +79,7 @@ export function mailView(row: MailRow | null): MailView {
     from: "",
     recipients: [],
     hasPassword: Boolean(row?.passwordCiphertext),
+    password: "",
   };
   if (!row) return empty;
   const host = row.host ? parseMailHost(row.host) : { ok: false as const };
@@ -92,6 +93,7 @@ export function mailView(row: MailRow | null): MailView {
     from: from ?? "",
     recipients: recipients ?? [],
     hasPassword: Boolean(row.passwordCiphertext),
+    password: "",
   };
 }
 

@@ -9,7 +9,8 @@ import {
 } from "@/modules/settings/schemas";
 
 /**
- * Masked SettingsView contract — API must never include ciphertext / PEM.
+ * SettingsView contract — API must never include ciphertext / PEM / API keys.
+ * Saved logins and passwords are allowed on this view.
  */
 function assertMaskedSettings(view: SettingsView) {
   const json = JSON.stringify(view);
@@ -38,6 +39,10 @@ function assertMaskedSettings(view: SettingsView) {
   expect(typeof view.hasGeoipApiKey).toBe("boolean");
   expect(typeof view.hasPstnApiKey).toBe("boolean");
   expect(typeof view.hasFtpPassword).toBe("boolean");
+  expect(typeof view.ftpPassword).toBe("string");
+  expect(typeof view.voipmonitorPassword).toBe("string");
+  expect(typeof view.rtuSoapPassword).toBe("string");
+  expect(typeof view.zabbixPassword).toBe("string");
   expect(view).toHaveProperty("keyFingerprint");
   expect(view).toHaveProperty("keyAlgo");
   expect(view).toHaveProperty("geoipBaseUrl");
@@ -245,6 +250,7 @@ describe("settings schemas and masked view contract", () => {
       displayTimezone: "Europe/Moscow",
       ftpEnabled: false,
       ftpUsername: null,
+      ftpPassword: "",
       hasFtpPassword: false,
       ftpListenPort: 2121,
       ftpPasvMinPort: 50100,
@@ -254,15 +260,18 @@ describe("settings schemas and masked view contract", () => {
       voipmonitorEnabled: false,
       voipmonitorApiUrl: null,
       voipmonitorUser: null,
+      voipmonitorPassword: "",
       hasVoipmonitorPassword: false,
       voipmonitorGuiUrl: null,
       rtuSoapBaseUrl: null,
       rtuSoapLogin: null,
+      rtuSoapPassword: "",
       hasRtuSoapPassword: false,
       hasRtuSoapCa: false,
       rtuSoapCaCerts: [],
       zabbixApiUrl: null,
       zabbixUser: null,
+      zabbixPassword: "",
       hasZabbixPassword: false,
       zabbixGraph1Host: null,
       zabbixGraph1Name: null,

@@ -12,15 +12,24 @@ import {
 import { requireSessionUserId } from "@/modules/auth/session";
 
 /**
- * GET /api/settings — masked settings state (settings:write).
+ * GET /api/settings — settings state for the admin screen (settings:write, session).
  * PUT /api/settings — update non-secret settings + SSH host/port/username.
  */
 export async function GET() {
   const gate = await requireApiPermission("settings:write");
   if (!gate.ok) return gate.response;
 
+  try {
+    requireSessionUserId(gate.ctx);
+  } catch {
+    return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+  }
+
   const settings = await getSettingsView();
-  return NextResponse.json({ settings });
+  return NextResponse.json(
+    { settings },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
 
 export async function PUT(request: Request) {
@@ -69,10 +78,13 @@ export async function PUT(request: Request) {
       userId,
       ip,
     });
-    return NextResponse.json({
-      settings: result.settings,
-      createdProfile: result.createdProfile,
-    });
+    return NextResponse.json(
+      {
+        settings: result.settings,
+        createdProfile: result.createdProfile,
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error) {
     if (error instanceof ZodError) {
       return NextResponse.json(

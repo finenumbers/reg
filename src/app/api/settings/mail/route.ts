@@ -24,7 +24,7 @@ async function sessionUser(
   }
 }
 
-/** GET /api/settings/mail — masked mail settings. No ciphertext. */
+/** GET /api/settings/mail — mail settings for the admin screen. No ciphertext. */
 export async function GET() {
   const gate = await requireApiPermission("settings:write");
   if (!gate.ok) return gate.response;
@@ -34,7 +34,7 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
   }
   const mail = await getMailView();
-  return NextResponse.json({ mail });
+  return NextResponse.json({ mail }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /** PUT /api/settings/mail — save the relay. Does not send a letter. */
@@ -82,5 +82,8 @@ export async function PUT(request: Request) {
       { status: 400 },
     );
   }
-  return NextResponse.json({ mail: saved.mail });
+  return NextResponse.json(
+    { mail: saved.mail },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

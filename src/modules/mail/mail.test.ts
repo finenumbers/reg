@@ -11,7 +11,7 @@ import {
   probeText,
 } from "@/modules/mail/fields";
 import { resetMailSendSlot, tryHoldMailSend } from "@/modules/mail/hold";
-import { planMailSave, readyProbe, type MailRow } from "@/modules/mail/plan";
+import { mailView, planMailSave, readyProbe, type MailRow } from "@/modules/mail/plan";
 import { runMailProbe } from "@/modules/mail/probe";
 import {
   buildSmtpOptions,
@@ -75,6 +75,17 @@ describe("mail addresses", () => {
       family: 4,
     });
     expect(chooseMailAddress(["10.0.0.5", "127.0.0.1"], []).ok).toBe(false);
+  });
+});
+
+describe("mail view", () => {
+  it("does not put ciphertext on the settings view", () => {
+    const view = mailView(row());
+    expect(view.username).toBe("ops@example.com");
+    expect(view.hasPassword).toBe(true);
+    expect(view.password).toBe("");
+    expect(JSON.stringify(view)).not.toMatch(/v1:aa:bb:cc/);
+    expect(JSON.stringify(view)).not.toMatch(/passwordCiphertext/);
   });
 });
 

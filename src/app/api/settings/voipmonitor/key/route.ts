@@ -43,7 +43,10 @@ export async function PUT(request: Request) {
     const parsed = voipmonitorPasswordReplaceSchema.parse(body);
     const ip = await getRequestIp();
     const settings = await replaceVoipmonitorPassword(parsed, { userId, ip });
-    return NextResponse.json({ settings });
+    return NextResponse.json(
+      { settings },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error) {
     if (error instanceof ZodError) {
       return NextResponse.json(

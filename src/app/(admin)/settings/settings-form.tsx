@@ -122,7 +122,9 @@ export function SettingsForm({ initial, parkingKey }: Props) {
   const [voipmonitorUser, setVoipmonitorUser] = useState(
     initial.voipmonitorUser ?? "",
   );
-  const [voipmonitorPassword, setVoipmonitorPassword] = useState("");
+  const [voipmonitorPassword, setVoipmonitorPassword] = useState(
+    initial.voipmonitorPassword ?? "",
+  );
   const [voipmonitorGuiUrl, setVoipmonitorGuiUrl] = useState(
     initial.voipmonitorGuiUrl ?? "",
   );
@@ -130,7 +132,9 @@ export function SettingsForm({ initial, parkingKey }: Props) {
     useState<TestResultView | null>(null);
   const [zabbixApiUrl, setZabbixApiUrl] = useState(initial.zabbixApiUrl ?? "");
   const [zabbixUser, setZabbixUser] = useState(initial.zabbixUser ?? "");
-  const [zabbixPassword, setZabbixPassword] = useState("");
+  const [zabbixPassword, setZabbixPassword] = useState(
+    initial.zabbixPassword ?? "",
+  );
   const [zabbixGraph1Host, setZabbixGraph1Host] = useState(
     initial.zabbixGraph1Host ?? "",
   );
@@ -154,14 +158,16 @@ export function SettingsForm({ initial, parkingKey }: Props) {
   );
   const [rtuSoapBaseUrl, setRtuSoapBaseUrl] = useState(initial.rtuSoapBaseUrl ?? "");
   const [rtuSoapLogin, setRtuSoapLogin] = useState(initial.rtuSoapLogin ?? "");
-  const [rtuSoapPassword, setRtuSoapPassword] = useState("");
+  const [rtuSoapPassword, setRtuSoapPassword] = useState(
+    initial.rtuSoapPassword ?? "",
+  );
   const [rtuSoapCaPem, setRtuSoapCaPem] = useState("");
   const [rtuSoapTestResult, setRtuSoapTestResult] = useState<RtuTestView | null>(
     null,
   );
   const [ftpEnabled, setFtpEnabled] = useState(initial.ftpEnabled);
   const [ftpUsername, setFtpUsername] = useState(initial.ftpUsername ?? "");
-  const [ftpPassword, setFtpPassword] = useState("");
+  const [ftpPassword, setFtpPassword] = useState(initial.ftpPassword ?? "");
   const [ftpListenPort, setFtpListenPort] = useState(
     String(initial.ftpListenPort),
   );
@@ -231,9 +237,11 @@ export function SettingsForm({ initial, parkingKey }: Props) {
     setVoipmonitorEnabled(next.voipmonitorEnabled);
     setVoipmonitorApiUrl(next.voipmonitorApiUrl ?? "");
     setVoipmonitorUser(next.voipmonitorUser ?? "");
+    setVoipmonitorPassword(next.voipmonitorPassword ?? "");
     setVoipmonitorGuiUrl(next.voipmonitorGuiUrl ?? "");
     setZabbixApiUrl(next.zabbixApiUrl ?? "");
     setZabbixUser(next.zabbixUser ?? "");
+    setZabbixPassword(next.zabbixPassword ?? "");
     setZabbixGraph1Host(next.zabbixGraph1Host ?? "");
     setZabbixGraph1Name(next.zabbixGraph1Name ?? "");
     setZabbixGraph1Title(next.zabbixGraph1Title ?? "");
@@ -242,10 +250,12 @@ export function SettingsForm({ initial, parkingKey }: Props) {
     setZabbixGraph2Title(next.zabbixGraph2Title ?? "");
     setRtuSoapBaseUrl(next.rtuSoapBaseUrl ?? "");
     setRtuSoapLogin(next.rtuSoapLogin ?? "");
+    setRtuSoapPassword(next.rtuSoapPassword ?? "");
     setDisplayTimezone(next.displayTimezone);
     setTimeZone(next.displayTimezone);
     setFtpEnabled(next.ftpEnabled);
     setFtpUsername(next.ftpUsername ?? "");
+    setFtpPassword(next.ftpPassword ?? "");
     setFtpListenPort(String(next.ftpListenPort));
     setFtpPasvAddress(next.ftpPasvAddress ?? "");
     router.refresh();
@@ -627,7 +637,7 @@ export function SettingsForm({ initial, parkingKey }: Props) {
         }
         let next = data.settings as SettingsView;
         const password = voipmonitorPassword.trim();
-        if (password) {
+        if (password && password !== (next.voipmonitorPassword ?? "").trim()) {
           const keyRes = await fetch("/api/settings/voipmonitor/key", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
@@ -639,7 +649,6 @@ export function SettingsForm({ initial, parkingKey }: Props) {
             applySettings(next);
             return;
           }
-          setVoipmonitorPassword("");
           next = keyData.settings as SettingsView;
         }
         applySettings(next);
@@ -729,7 +738,7 @@ export function SettingsForm({ initial, parkingKey }: Props) {
         }
         let next = data.settings as SettingsView;
         const password = zabbixPassword.trim();
-        if (password) {
+        if (password && password !== (next.zabbixPassword ?? "").trim()) {
           const keyRes = await fetch("/api/settings/zabbix/key", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
@@ -741,7 +750,6 @@ export function SettingsForm({ initial, parkingKey }: Props) {
             applySettings(next);
             return;
           }
-          setZabbixPassword("");
           next = keyData.settings as SettingsView;
         }
         applySettings(next);
@@ -801,7 +809,10 @@ export function SettingsForm({ initial, parkingKey }: Props) {
           return;
         }
         let next = data.settings as SettingsView;
-        if (rtuSoapPassword.length > 0) {
+        if (
+          rtuSoapPassword.length > 0 &&
+          rtuSoapPassword !== (next.rtuSoapPassword ?? "")
+        ) {
           const keyRes = await fetch("/api/settings/rtu/key", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
@@ -814,7 +825,6 @@ export function SettingsForm({ initial, parkingKey }: Props) {
             applySettings(next);
             return;
           }
-          setRtuSoapPassword("");
           next = keyData.settings as SettingsView;
         }
         setRtuSoapCaPem("");
@@ -906,12 +916,16 @@ export function SettingsForm({ initial, parkingKey }: Props) {
           toast.error(data.error ?? "Не удалось сохранить FTP");
           return;
         }
+        const typedPassword = ftpPassword;
         applySettings(data.settings);
-        if (ftpPassword.trim()) {
+        if (
+          typedPassword.trim() &&
+          typedPassword.trim() !== (data.settings.ftpPassword ?? "").trim()
+        ) {
           const keyRes = await fetch("/api/settings/ftp/key", {
             method: "PUT",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ password: ftpPassword }),
+            body: JSON.stringify({ password: typedPassword }),
           });
           const keyData = (await keyRes.json()) as {
             settings?: SettingsView;
@@ -922,7 +936,6 @@ export function SettingsForm({ initial, parkingKey }: Props) {
             return;
           }
           applySettings(keyData.settings);
-          setFtpPassword("");
           toast.success("Настройки и пароль FTP сохранены");
           return;
         }
@@ -1261,15 +1274,14 @@ export function SettingsForm({ initial, parkingKey }: Props) {
             <Label htmlFor="rtu-soap-password">Пароль</Label>
             <Input
               id="rtu-soap-password"
-              type="password"
+              type="text"
               value={rtuSoapPassword}
               onChange={(event) => setRtuSoapPassword(event.target.value)}
               placeholder={
-                settings.hasRtuSoapPassword
-                  ? "Пароль сохранён — введите новый, чтобы заменить"
-                  : "Пароль веб-интерфейса"
+                settings.hasRtuSoapPassword ? "" : "Пароль веб-интерфейса"
               }
-              autoComplete="new-password"
+              autoComplete="off"
+              spellCheck={false}
             />
           </div>
           <div className="space-y-2 sm:col-span-2">
@@ -1703,7 +1715,7 @@ export function SettingsForm({ initial, parkingKey }: Props) {
         <p className="text-sm text-muted-foreground">
           Фоновая корреляция CDR со звонками в VoIPmonitor. Ссылка пишется
           только после подтверждённого совпадения. Пароль API хранится
-          зашифрованным и в UI не показывается.
+          зашифрованным.
         </p>
         <div className="grid gap-4">
           <div className="flex items-center gap-2">
@@ -1739,15 +1751,16 @@ export function SettingsForm({ initial, parkingKey }: Props) {
             <Label htmlFor="voipmonitor-password">Пароль API</Label>
             <Input
               id="voipmonitor-password"
-              type="password"
+              type="text"
               value={voipmonitorPassword}
               onChange={(e) => setVoipmonitorPassword(e.target.value)}
               placeholder={
                 settings.hasVoipmonitorPassword
-                  ? "Пароль сохранён — вставьте новый, чтобы заменить"
+                  ? ""
                   : "Пароль пользователя VoIPmonitor"
               }
-              autoComplete="new-password"
+              autoComplete="off"
+              spellCheck={false}
             />
           </div>
           <div className="space-y-2">
@@ -1806,8 +1819,8 @@ export function SettingsForm({ initial, parkingKey }: Props) {
         <p className="text-sm text-muted-foreground">
           Два графика на главной, под графиками телефонного трафика, за последние
           два часа. Имя в Zabbix — синяя строка из списка графиков. Название на
-          главной можно задать отдельно. Пароль хранится зашифрованным и в UI не
-          показывается. Адрес только https, Zabbix 6.0 или новее, учётная запись
+          главной можно задать отдельно. Пароль хранится зашифрованным.
+          Адрес только https, Zabbix 6.0 или новее, учётная запись
           без MFA.
         </p>
         <div className="grid gap-4">
@@ -1834,15 +1847,14 @@ export function SettingsForm({ initial, parkingKey }: Props) {
             <Label htmlFor="zabbix-password">Пароль</Label>
             <Input
               id="zabbix-password"
-              type="password"
+              type="text"
               value={zabbixPassword}
               onChange={(e) => setZabbixPassword(e.target.value)}
               placeholder={
-                settings.hasZabbixPassword
-                  ? "Пароль сохранён — вставьте новый, чтобы заменить"
-                  : "Пароль пользователя Zabbix"
+                settings.hasZabbixPassword ? "" : "Пароль пользователя Zabbix"
               }
-              autoComplete="new-password"
+              autoComplete="off"
+              spellCheck={false}
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -1948,7 +1960,7 @@ export function SettingsForm({ initial, parkingKey }: Props) {
           Софтсвитч — FTP-клиент на своём реальном IP, активный режим, порт
           2121 на хосте Docker (не через NPM). Шлюз SMG заливает CDR тем же
           логином на этот порт, путь на шлюзе /smg. Пароль хранится
-          зашифрованным и в UI не показывается.
+          зашифрованным.
         </p>
         <div className="grid gap-4">
           <div className="flex items-center gap-2">
@@ -1979,15 +1991,14 @@ export function SettingsForm({ initial, parkingKey }: Props) {
             <Label htmlFor="ftp-password">Пароль</Label>
             <Input
               id="ftp-password"
-              type="password"
+              type="text"
               value={ftpPassword}
               onChange={(e) => setFtpPassword(e.target.value)}
               placeholder={
-                settings.hasFtpPassword
-                  ? "Пароль сохранён — вставьте новый, чтобы заменить"
-                  : "Задайте пароль для софтсвитча"
+                settings.hasFtpPassword ? "" : "Задайте пароль для софтсвитча"
               }
-              autoComplete="new-password"
+              autoComplete="off"
+              spellCheck={false}
             />
             <p className="text-xs text-muted-foreground">
               {settings.hasFtpPassword ? (

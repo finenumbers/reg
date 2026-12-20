@@ -16,6 +16,8 @@ export type MailView = {
   from: string;
   recipients: string[];
   hasPassword: boolean;
+  /** Saved SMTP password for the Settings screen. Ciphertext is not returned. */
+  password: string;
 };
 
 export const MAIL_RECIPIENT_LIMIT = 20;

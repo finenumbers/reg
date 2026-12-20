@@ -46,7 +46,7 @@ export function MailPanel({ initial }: { initial: MailView }) {
     initial.port ? (String(initial.port) as "465" | "587") : "",
   );
   const [username, setUsername] = useState(initial.username);
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState(initial.password);
   const [from, setFrom] = useState(initial.from);
   const [recipients, setRecipients] = useState(initial.recipients.join("\n"));
   const [confirm, setConfirm] = useState<SaveConfirm | CheckConfirm | null>(null);
@@ -59,7 +59,7 @@ export function MailPanel({ initial }: { initial: MailView }) {
     port !== (view.port ? String(view.port) : "") ||
     username.trim() !== view.username ||
     from.trim() !== view.from ||
-    password.length > 0 ||
+    password !== view.password ||
     !sameRecipients(recipients, view.recipients);
 
   async function send(path: string, method: "PUT" | "POST", payload?: unknown) {
@@ -86,7 +86,7 @@ export function MailPanel({ initial }: { initial: MailView }) {
         setUsername(body.mail.username);
         setFrom(body.mail.from);
         setRecipients(body.mail.recipients.join("\n"));
-        setPassword("");
+        setPassword(body.mail.password);
       }
       if (!response.ok) {
         setError(body?.error ?? "Не удалось выполнить запрос.");
@@ -159,13 +159,10 @@ export function MailPanel({ initial }: { initial: MailView }) {
         <Label htmlFor="mail-password">Пароль</Label>
         <Input
           id="mail-password"
-          type="password"
+          type="text"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          placeholder={
-            view.hasPassword ? "Пароль сохранён — вставьте новый, чтобы заменить" : ""
-          }
-          autoComplete="new-password"
+          autoComplete="off"
           spellCheck={false}
         />
         <p className="text-muted-foreground text-xs">
@@ -244,7 +241,9 @@ export function MailPanel({ initial }: { initial: MailView }) {
             <br />
             Кому: {recipientLine(confirm.recipients)}
             <br />
-            {confirm.password ? "Пароль будет заменён." : "Пароль останется прежним."}
+            {confirm.password && confirm.password !== view.password
+              ? "Пароль будет заменён."
+              : "Пароль останется прежним."}
           </p>
           <div className="flex gap-2">
             <Button
@@ -256,7 +255,8 @@ export function MailPanel({ initial }: { initial: MailView }) {
                   host: confirm.host,
                   port: confirm.port === "" ? null : Number(confirm.port),
                   username: confirm.username,
-                  password: confirm.password,
+                  password:
+                    confirm.password === view.password ? "" : confirm.password,
                   from: confirm.from,
                   recipients: parsed.ok
                     ? parsed.recipients
